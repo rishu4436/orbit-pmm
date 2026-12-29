@@ -2,7 +2,7 @@
 
 Orbit is a Stellar Testnet prediction market. Choose Yes or No, see the minimum payout for a correct prediction, and track the credits from later trades. A later buyer on your side cannot dilute that minimum. A voluntary release, switch or sale changes what you hold.
 
-[Watch the captioned demo](public/demo.mp4) · [Inspect the v2 contract](https://stellar.expert/explorer/testnet/contract/CAFQYV344HMRXWXBTH43HSRWJH4ALHIQOP6HAQG5LOG3KS7TYNWFOXIY) · [Read the contract guide](contract/README.md) · [Verify the transactions](chain/README.md)
+[Watch the captioned demo](public/demo.mp4) · [Inspect the v2 contract](https://stellar.expert/explorer/testnet/contract/CAFQYV344HMRXWXBTH43HSRWJH4ALHIQOP6HAQG5LOG3KS7TYNWFOXIY) · [Read the contract guide](contract/README.md) · [Testnet results](VALIDATION.md) · [Verify the transactions](chain/README.md)
 
 ![Orbit markets](docs/markets.webp)
 

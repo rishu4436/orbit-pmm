@@ -818,7 +818,9 @@ function MarketGraph({ m, chart, count, t }: { m: Market; chart: number[]; count
           <Chart large values={chart} />
           <div className="line">
             <small>Opening odds</small>
-            <small>{count} recorded buys</small>
+            <small>
+              {count} recorded {count === 1 ? 'buy' : 'buys'}
+            </small>
           </div>
         </>
       )}

@@ -17,9 +17,6 @@ const pilot: { contract: string; oracle: string; receipts: Receipt[] } = JSON.pa
   await readFile(new URL('./pilot.json', import.meta.url), 'utf8'),
 )
 assert.equal(pilot.oracle, FEED)
-const current = (await server.getLatestLedger()) as { closeTime?: string }
-const now = Number(current.closeTime)
-assert.ok(Number.isSafeInteger(now))
 async function verifyCall(hash: string, method: string) {
   const tx = await retry(() => server.getTransaction(hash))
   assert.equal(tx.status, 'SUCCESS', hash)
@@ -69,28 +66,13 @@ for (const asset of TICKERS) {
     [opens, market.open_price],
     [opens + PERIOD, market.close_price],
   ]) {
-    if (!record) continue
+    assert.ok(record > 0n)
     const historical = await read(FEED, 'price', key, sc.time(time))
     assert.equal(historical?.timestamp, BigInt(time))
     assert.equal(historical?.price, record)
   }
-  if (market.result) {
-    assert.ok(market.open_price > 0n && market.close_price > 0n)
-    assert.equal(market.result, market.close_price >= market.open_price ? 1 : 2)
-  }
-  const state = market.result
-    ? market.result === 1
-      ? 'YES'
-      : 'NO'
-    : now >= Number(market.deadline)
-      ? 'refundable'
-      : now < opens
-        ? 'funded'
-        : now >= Number(market.closes)
-          ? 'awaiting settlement'
-          : market.open_price
-            ? 'open'
-            : 'awaiting opening price'
+  assert.equal(market.result, market.close_price >= market.open_price ? 1 : 2)
+  const state = market.result === 1 ? 'YES' : 'NO'
   console.log(asset, '#' + id, state, {
     open: market.open_price || null,
     close: market.close_price || null,
@@ -99,6 +81,7 @@ for (const asset of TICKERS) {
 
 // Reconcile the browser's XLM trades with native-token transfers from the contract.
 const methods = ['buy', 'buy', 'pledge', 'claim', 'execute']
+assert.equal(browser.length, methods.length)
 const trades = await Promise.all(
   browser.map(async (record, i) => verifyCall(record.url.split('/').at(-1)!, methods[i])),
 )
@@ -117,25 +100,23 @@ const [market, position, pledge] = await Promise.all([
 assert.equal(pledge.recipient, trades[2].args[3])
 assert.equal(pledge.amount, stroops(1))
 assert.equal(pledge.yes, false)
-if (trades.length === methods.length) {
-  assert.ok(market.result)
-  assert.ok(pledge.executed && position.claimed)
-  const due = market.result === 1 ? position.if_yes : position.if_no
-  const beneficiary = market.result === 2 ? pledge.recipient : owner
-  assert.equal(position.paid, due)
-  function checkTransfer(i: number, to: string, amount: bigint) {
-    const tx = trades[i].tx
-    const events = tx.events.contractEventsXdr.flat().map((v) => v.body().v0())
-    const transfer = events.find((v) => scValToNative(v.topics()[0]) === 'transfer')
-    assert.ok(transfer)
-    assert.deepEqual(
-      transfer.topics().map((x) => scValToNative(x)),
-      ['transfer', pilot.contract, to, 'native'],
-    )
-    assert.equal(scValToNative(transfer.data()), amount)
-    assert.equal(scValToNative(tx.returnValue!), amount)
-  }
-  checkTransfer(3, owner, due)
-  checkTransfer(4, beneficiary, pledge.amount)
-  console.log('XLM round claim', xlm(due), 'XLM. Pledge', xlm(pledge.amount), 'XLM to', beneficiary)
+assert.ok(market.result)
+assert.ok(pledge.executed && position.claimed)
+const due = market.result === 1 ? position.if_yes : position.if_no
+const beneficiary = market.result === 2 ? pledge.recipient : owner
+assert.equal(position.paid, due)
+function checkTransfer(i: number, to: string, amount: bigint) {
+  const tx = trades[i].tx
+  const events = tx.events.contractEventsXdr.flat().map((v) => v.body().v0())
+  const transfer = events.find((v) => scValToNative(v.topics()[0]) === 'transfer')
+  assert.ok(transfer)
+  assert.deepEqual(
+    transfer.topics().map((x) => scValToNative(x)),
+    ['transfer', pilot.contract, to, 'native'],
+  )
+  assert.equal(scValToNative(transfer.data()), amount)
+  assert.equal(scValToNative(tx.returnValue!), amount)
 }
+checkTransfer(3, owner, due)
+checkTransfer(4, beneficiary, pledge.amount)
+console.log('XLM round claim', xlm(due), 'XLM. Pledge', xlm(pledge.amount), 'XLM to', beneficiary)

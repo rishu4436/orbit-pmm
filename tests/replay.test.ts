@@ -1,3 +1,4 @@
+import walkthrough from '../chain/walkthrough.json'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import snapshot from '../chain/snapshot.json'
@@ -158,4 +159,24 @@ test('opposing stake projection matches the confirmed v2 reward example', () => 
     after: 36.4954347,
     credit: 0.5290482,
   })
+})
+
+test('walkthrough demonstrates an opposing credit, unchanged same-side claim and atomic reinvestment', () => {
+  const [buy, opposing, sameSide, take, route] = walkthrough.transactions.map((url) =>
+    url.split('/').at(-1)!,
+  )
+  const event = (hash: string) =>
+    activity.find((e) => e.hash === hash && e.id === 2 && e.version === 2)!
+  const owner = event(buy).address
+  const receipt = replay(second, activity, owner)!
+  const after = (hash: string) => receipt.log.find((r) => r.event.hash === hash)
+  assert.equal(after(buy)?.no, 37.5497458)
+  assert.equal(after(opposing)?.deltaNo, 0.1969022)
+  assert.equal(after(opposing)?.no, 37.746648)
+  assert.deepEqual([event(sameSide).amount, event(sameSide).yes], [100, false])
+  assert.equal(after(sameSide), undefined)
+  assert.equal(after(take)?.no, 30.2386269)
+  assert.equal(after(route)?.no, 22.6190422)
+  const dest = replay(first, activity, owner)!.log.find((r) => r.event.hash === route)!
+  assert.deepEqual([dest.event.amount, dest.deltaYes], [4, 5.7740713])
 })

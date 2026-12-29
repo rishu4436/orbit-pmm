@@ -10,5 +10,13 @@
   {
     "name": "Review treasury pledge",
     "url": "https://stellar.expert/explorer/testnet/tx/948a611de457a99aa1c782151ed77928f8d8457c10825944c9ef4428beb8f6a2"
+  },
+  {
+    "name": "Claim funds",
+    "url": "https://stellar.expert/explorer/testnet/tx/df1373d540bda41cebe3de7dc62f1d1098742a6642006eb31ccda6bd33f8d4d2"
+  },
+  {
+    "name": "Escrow worker release",
+    "url": "https://stellar.expert/explorer/testnet/tx/013083243a74a50f58536cd09cb19cff799867542de3a520a632739d0c9e0391"
   }
 ]

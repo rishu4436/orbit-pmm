@@ -59,10 +59,28 @@ assert.ok(a.reserve - a.paid <= 2n && a.reserve >= a.paid)
 assert.equal(b.reserve, b.paid)
 console.log('Settled pool and timeout reconciled.')
 
-const extra = [...browser.map((r) => r.url), ...demo.transactions, ...creator.map((r) => r.url)]
+const extra = [
+  ...browser.map((r) => r.url),
+  ...demo.transactions,
+  ...creator.verified.map((r) => r.hash),
+]
 for (const url of extra) {
   const hash = url.split('/').at(-1)!
   const tx = await retry(() => server.getTransaction(hash))
   assert.equal(tx.status, 'SUCCESS', hash)
 }
 console.log('Browser and walkthrough receipts:', extra.length)
+
+const [manual, owner] = await Promise.all([
+  read(creator.contract, 'market', sc.id(creator.market)),
+  read(creator.contract, 'position', sc.id(creator.market), sc.address(creator.resolver)),
+])
+assert.equal(manual.question, creator.question)
+assert.equal(manual.resolver, creator.resolver)
+assert.equal(manual.result, creator.settled)
+assert.equal(owner.claimed, creator.claimed)
+assert.equal(owner.seeded, BigInt(creator.seeded))
+assert.equal(owner.deposited, BigInt(creator.deposited))
+assert.equal(owner.paid, BigInt(creator.paid))
+assert.equal(manual.paid, manual.reserve)
+console.log('Creator payout reconciled.')

@@ -1,10 +1,38 @@
-[
-  {
-    "name": "Review market",
-    "url": "https://stellar.expert/explorer/testnet/tx/963449a36229534837620479f489c8e1248248428e2974155b5c7eac23ebe29e"
-  },
-  {
-    "name": "Review provide liquidity",
-    "url": "https://stellar.expert/explorer/testnet/tx/7ae147c3952539274d09d156f36f6a4df3223f9809e468c26db47957c5c60eb4"
-  }
-]
+{
+  "contract": "CCLV4FN5XDSIXASPQV6YIPA6Z562GQJJRNTOTVPXXIL2JEWI5CIB6DFC",
+  "market": 3,
+  "question": "Will the QA market receive a prediction before closing?",
+  "resolver": "GAINXLLTIQ374NU2C3N3FJIDTUJXOPABNVKZ2Q6OHHNHJLZLRPYXY7WY",
+  "seeded": "500000000",
+  "deposited": "120000000",
+  "settled": 1,
+  "paid": "620000000",
+  "claimed": true,
+  "verified": [
+    {
+      "name": "Review market",
+      "hash": "963449a36229534837620479f489c8e1248248428e2974155b5c7eac23ebe29e",
+      "ledger": 6506656
+    },
+    {
+      "name": "Review provide liquidity",
+      "hash": "7ae147c3952539274d09d156f36f6a4df3223f9809e468c26db47957c5c60eb4",
+      "ledger": 6506657
+    },
+    {
+      "name": "Review prediction",
+      "hash": "f2247e3d184ee5f85afd17b954ff5bf40de185b45ab27c8ce4b45a94ca6f3c17",
+      "ledger": 6506682
+    },
+    {
+      "name": "Resolve Yes",
+      "hash": "f1b400209108e18850d4ff1ffb4f754307829c49cea538221cdc4a94f545bff4",
+      "ledger": 6506694
+    },
+    {
+      "name": "Claim funds",
+      "hash": "c53843b15e2e923e36869b2426cd50bd26e318a467daf69e17822863b2518135",
+      "ledger": 6506695
+    }
+  ]
+}

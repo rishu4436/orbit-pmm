@@ -24,7 +24,7 @@ Run `node --import tsx --test rounds/test.ts` for offline scheduling, freshness 
 node --use-env-proxy --import tsx rounds/verify.ts
 ```
 
-This read-only check verifies the recorded [creation and funding receipts](pilot.json) and queries XLM #6 and BTC #7 on Testnet. When the contract records an opening or closing price it checks that value against the feed's historical observation. For a settled round it also verifies the declared outcome. Receipt lookups depend on RPC retention and the Testnet reset schedule.
+This read-only check verifies the [round transactions](pilot.json) and queries XLM #6 and BTC #7 on Testnet. It compares both opening and closing prices with Reflector’s historical observations, checks the declared outcomes, and verifies the XLM [wallet payout and escrow transfer](browser-round.json) against the native asset events. Receipt lookups depend on RPC retention and the Testnet reset schedule.
 
 ## Conditional payments
 
