@@ -1,0 +1,13 @@
+node_modules
+dist
+.env*
+*.log
+.local
+*.key
+*.secret
+*.pem
+target/
+.DS_Store
+*.tsbuildinfo
+
+release/

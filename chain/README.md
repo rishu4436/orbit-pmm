@@ -1,0 +1,28 @@
+# Stellar Testnet adapter
+
+Orbit reads both Testnet deployments. The five original markets use v1. They remain available through the Pilot filter and support buying and claiming. Orbit v2 has its own market IDs, accounts, receipts and liquidity. The app keys markets by both contract version and ID. Every new market created in the app uses v2.
+
+## Verify the deployment
+
+Run the commands below from the project root using Node 24 and `npm ci`.
+
+- `node --use-env-proxy --import tsx chain/verify.ts` checks the public v2 module digest, pilot and QA transaction confirmations, then reconciles the QA settlement and refund. RPC retains past transactions for a limited period.
+- `node --use-env-proxy --import tsx chain/archive.ts` refreshes the launch snapshot of markets and public receipts. The browser requests ledger state, wallet positions and fresh events after loading. The saved snapshot is for browsing while disconnected.
+- `npm test` includes an offline replay of v2 payout floors and historical chart odds from pilot trades.
+- `node --use-env-proxy --import tsx chain/qa.ts` runs a new transaction lifecycle on an isolated Testnet instance. It uses a temporary Friendbot account and the pilot module. It replaces the QA receipts on successful completion. Allow about four minutes for trading, settlement and refund windows.
+
+The pilot contract is [CAFQ…OXIY](https://stellar.expert/explorer/testnet/contract/CAFQYV344HMRXWXBTH43HSRWJH4ALHIQOP6HAQG5LOG3KS7TYNWFOXIY). The full address, deployment ledger and code digest are in [deployment.json](deployment.json). [Pilot receipts](pilot-receipts.json) record synthetic activity in test XLM. [QA receipts](qa-receipts.json) document a separate experiment. [Automatic XLM and BTC rounds](../rounds/README.md) require the keeper to be running or a participant to trigger the permissionless opening and settlement calls.
+
+## Wallets
+
+Temporary wallets generate a new Testnet key in the browser and use Friendbot. Session storage keeps the key in this tab through reloads. Disconnecting or closing the tab clears access.
+
+Passkeys require HTTPS or localhost and an authenticator that supports the WebAuthn PRF extension. The authenticator produces a domain-bound wallet seed during sign-in. The browser stores the credential ID locally and holds the unlocked key in memory during the session. Use the same browser profile and origin to reconnect. The browser never downgrades an unsupported passkey request to an unrelated temporary wallet.
+
+Freighter must be on Stellar Testnet. Signed transactions are checked against the prepared transaction before broadcast.
+
+## Reset the demo
+
+After a Testnet reset, build the Rust module following [the contract guide](../contract/README.md). To provision a new pilot, run `NEW_PILOT=1 node --use-env-proxy --import tsx chain/deploy.ts ../my-orbit-test-wallets`. This writes replacement deployment and pilot receipt files, so use a fresh checkout to preserve the original evidence. The test wallet directory must be outside the website root. Use a new directory for each new deployment. The first test wallet resolves these five manual markets. Local keys stay outside the repository.
+
+The script uploads and verifies the module, funds paired liquidity and exit vaults, then places demo trades. To resume an interrupted pilot, run the same command without `NEW_PILOT=1` using the same directory. Rerun the QA script, start the keeper and refresh the snapshot. If the original v1 deployment has expired from Testnet, the adapter skips the unavailable pilot.

@@ -1,0 +1,27 @@
+[package]
+name = "orbit_pmm"
+version = "2.0.0"
+edition = "2021"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+soroban-sdk = "25.3"
+
+[dev-dependencies]
+soroban-sdk = {version = "25.3", features = ["testutils"]}
+
+[profile.release]
+opt-level = "z"
+overflow-checks = true
+debug = 0
+strip = "symbols"
+debug-assertions = false
+panic = "abort"
+codegen-units = 1
+lto = true
+
+[profile.dev]
+debug = 0

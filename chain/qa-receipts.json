@@ -1,0 +1,96 @@
+{
+  "wasmHash": "210870902d772c3ab339ed1012ec282ba0fd7acc719c688307a74aa8e5db7d72",
+  "account": "GDLIWPXH6GSJYGFSPO2NPG7U2AOTKQILSZDID2UVUUDKHUCP4QC6ZRKP",
+  "receipts": {
+    "deploy": {
+      "hash": "a42dcfa799f9f3fe146d8fa6d396804403f7cc2d64c8b9c1d7ba755402842ce6",
+      "ledger": 6506457,
+      "value": "CCLV4FN5XDSIXASPQV6YIPA6Z562GQJJRNTOTVPXXIL2JEWI5CIB6DFC"
+    },
+    "create1": {
+      "hash": "0c2ff49a79ecaf1f2eb1d97ad853efa1cfd40847e3b992cc498058e52133ca55",
+      "ledger": 6506458,
+      "value": 1
+    },
+    "seed1": {
+      "hash": "3381d91aa1aff4680b27d751c9c2da16465ad989721bab3eef6b961110e3e4b5",
+      "ledger": 6506459,
+      "value": null
+    },
+    "create2": {
+      "hash": "ae77a8589e09cad6ad2095e8560c310ca5c27903e4a487cd6970113a3482ce47",
+      "ledger": 6506460,
+      "value": 2
+    },
+    "seed2": {
+      "hash": "8be96060debe770b90208968b7f6833527fdcb260f1b0edffb7a53a787172de5",
+      "ledger": 6506461,
+      "value": null
+    },
+    "vault": {
+      "hash": "fd328629b6bc91a2bcf6f9f670944aabd3893530df0d8ae429269156f28a26b6",
+      "ledger": 6506462,
+      "value": null
+    },
+    "pledge": {
+      "hash": "c13025e784b1d3a50f50eff39aef08df065482329cf67dc9c1adc1101001cae4",
+      "ledger": 6506463,
+      "value": null
+    },
+    "yes": {
+      "hash": "83009cd451cf3abb08c985aa262ef3897bae4fca5bdea997c6585207fe134c11",
+      "ledger": 6506473,
+      "value": "675362318"
+    },
+    "no": {
+      "hash": "c4c08bb6a244280731c4615ce171e67992c5a23d3e100a477373d1e0802d0496",
+      "ledger": 6506474,
+      "value": "881605877"
+    },
+    "take": {
+      "hash": "11c8b9c277abd1ddd6631402754a4513be599cc0645ff2dadec2465491bea3fd",
+      "ledger": 6506475,
+      "value": "50000000"
+    },
+    "reuse": {
+      "hash": "f619eeb6e5438bb4b272681282306c3fe58f20b6550e825fbc28f3731c3b50c6",
+      "ledger": 6506476,
+      "value": "222333931"
+    },
+    "switch": {
+      "hash": "4d3c555e804033e408effcfd28a0e55c73af7a975801f125c23167c7d2b75356",
+      "ledger": 6506477,
+      "value": "87474995"
+    },
+    "cashout": {
+      "hash": "3a2e0b04f4ad12651ef81fc4c06d4b6b4dca15a5aee13a3b744071847ea471db",
+      "ledger": 6506478,
+      "value": "536813431"
+    },
+    "resolve": {
+      "hash": "edd2e8f59da5c4d40be688e2e6851ed216c28623fd42735c8e2ce3a010f7bf9e",
+      "ledger": 6506494,
+      "value": null
+    },
+    "execute": {
+      "hash": "5b8102f82b70a699de6243f4909efd67177f9930709cf54848d29db3bc15a0d3",
+      "ledger": 6506495,
+      "value": "100000000"
+    },
+    "collect": {
+      "hash": "271549d99c9b9a49a8afc179a0e8ed1bc6b7ac3d3ba014d82317192a1f50659f",
+      "ledger": 6506496,
+      "value": "897367095"
+    },
+    "claim": {
+      "hash": "86d7a46a507a505d40c5654dff4f2d3d86a1ac8f45c1120a90be5b667a6063ad",
+      "ledger": 6506497,
+      "value": "2165819474"
+    },
+    "refund": {
+      "hash": "25984f10a4657a79c1058e91a53c399a4245affdd0ccaec974c9853d288272ff",
+      "ledger": 6506503,
+      "value": "2120000000"
+    }
+  }
+}

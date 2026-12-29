@@ -1,0 +1,89 @@
+import { chromium } from 'playwright'
+import { existsSync } from 'node:fs'
+import assert from 'node:assert/strict'
+const url = process.env.ORBIT_URL || 'http://localhost:3000/'
+const browser = await chromium.launch({
+  executablePath:
+    process.env.CHROME_PATH || (existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined),
+})
+const p = await browser.newPage()
+const errors = []
+p.on('pageerror', (e) => errors.push(e.message))
+const btn = (name) => p.getByRole('button', { name, exact: true })
+async function layout() {
+  return p.evaluate(() =>
+    Array.from(document.querySelectorAll('main *,header *,footer *,dialog *'))
+      .filter((el) => {
+        const r = el.getBoundingClientRect()
+        return (
+          r.width > 0 && r.right > innerWidth + 2 && !el.closest('.planet') && !el.closest('select')
+        )
+      })
+      .map((el) => el.tagName + '.' + el.className),
+  )
+}
+try {
+  await p.goto(url)
+  await p.locator('.hero img').evaluate((el) => el.decode())
+  await p.evaluate(() => document.fonts.ready)
+  for (const width of [320, 375, 390, 430, 580, 635, 740, 768, 840, 1024, 1280, 1440, 1800]) {
+    await p.setViewportSize({ width, height: 900 })
+    assert.deepEqual(await layout(), [], `overflow at ${width}`)
+  }
+  await btn('Explore markets').click()
+  await btn('How it works').first().click()
+  await btn('Got it').click()
+  await p.locator('.marketCard .save').first().click()
+  await btn('Saved').click()
+  assert.equal(await p.locator('.marketCard').count(), 1)
+  await btn('All markets').click()
+  await p.getByLabel('Search markets').fill('Solana')
+  assert.ok((await p.locator('.marketCard').count()) >= 1)
+  assert.ok((await p.locator('.marketCard h3').allInnerTexts()).every((t) => t.includes('Solana')))
+  await p.getByLabel('Search markets').fill('')
+  await btn('Filter and sort').click()
+  await p.locator('dialog select').first().selectOption('Pilot')
+  await p.locator('dialog .primary').click()
+  assert.equal(await p.locator('.marketCard').count(), 5)
+  await btn('15 min').click()
+  await btn('All markets').click()
+  await p.locator('.marketCard .no').first().click()
+  await p.locator('.tradeHead').waitFor()
+  assert.equal(await p.locator('.ticket .no').getAttribute('aria-pressed'), 'true')
+  await p.locator('.growth summary').click()
+  const projection = p.locator('.growth .stat strong').last()
+  const initial = await projection.innerText()
+  await p.locator('.growth input').fill('100')
+  assert.notEqual(await projection.innerText(), initial)
+  await btn('Share').click()
+  assert.equal(await p.locator('dialog .ghost').count(), 2)
+  await btn('Close').click()
+  for (const width of [320, 390, 768, 1024, 1440]) {
+    await p.setViewportSize({ width, height: 900 })
+    assert.deepEqual(await layout(), [], `trade overflow at ${width}`)
+  }
+  await p.locator('.receiptLink').first().click()
+  await p.locator('.trail a').first().waitFor()
+  await btn('Close').click()
+  await p.goto(
+    new URL('#market/2/2/receipt/GABMTH3IQK4XKMJCFXHCIKW7JOCB67LLW5RKZSPK63G72HL63RTOIGN6', url).href,
+  )
+  await p.locator('.trail a').first().waitFor()
+  assert.match(await p.locator('dialog').innerText(), /0.1969022/)
+  await btn('Close').click()
+  await p.locator('nav a').nth(1).click()
+  await p.locator('.empty .primary').click()
+  assert.equal(await p.locator('.walletOption').count(), 3)
+  await btn('Close').click()
+  await p.locator('nav a').nth(2).click()
+  await btn('Trades').click()
+  await p.locator('.event').first().waitFor()
+  await p.locator('header .brand').click()
+  await p.locator('.hero').waitFor()
+  assert.deepEqual(errors, [])
+  console.log(
+    'Responsive layouts, bookmark, filters, search, payout slider, outcome links, sharing, receipt, wallets, portfolio and activity passed.',
+  )
+} finally {
+  await browser.close()
+}

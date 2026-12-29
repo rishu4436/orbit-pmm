@@ -1,0 +1,108 @@
+{
+  "contract": "CAFQYV344HMRXWXBTH43HSRWJH4ALHIQOP6HAQG5LOG3KS7TYNWFOXIY",
+  "oracle": "CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63",
+  "receipts": [
+    {
+      "hash": "f2e0f0d0904abc8de5f9a474a489cdfdb5a966442ad11edd62322e015b856186",
+      "ledger": 6506448,
+      "value": 6,
+      "method": "create_round",
+      "args": [
+        "XLM",
+        "1798556400"
+      ]
+    },
+    {
+      "hash": "39e7ea36472675aa584e314d27584d4f57a64453e244653ae794af5e72b9e85c",
+      "ledger": 6506449,
+      "value": null,
+      "method": "seed",
+      "args": [
+        6,
+        "GACWBST4RHJIBJO6PFLVMTSWKVNLZVUEGC23WDWEMGKHV4Z5J2OKAZBS",
+        "1000000000"
+      ]
+    },
+    {
+      "hash": "d336aae1b68de0360294c3449fa864d798612077a4915b237a4cb6973b405ab8",
+      "ledger": 6506450,
+      "value": 7,
+      "method": "create_round",
+      "args": [
+        "BTC",
+        "1798556400"
+      ]
+    },
+    {
+      "hash": "3619d1fdf06ff0ef0dd66ef205dd07a20ad61855bd31e41e225a846c355419aa",
+      "ledger": 6506451,
+      "value": null,
+      "method": "seed",
+      "args": [
+        7,
+        "GACWBST4RHJIBJO6PFLVMTSWKVNLZVUEGC23WDWEMGKHV4Z5J2OKAZBS",
+        "1000000000"
+      ]
+    },
+    {
+      "hash": "647fb6b650c5f07c42e55dd8a894b064dca0b3a1371407c38d642b97ba3e2df6",
+      "ledger": 6506549,
+      "value": 8,
+      "method": "create_round",
+      "args": [
+        "XLM",
+        "1798557300"
+      ]
+    },
+    {
+      "hash": "75630014bfe6b85145dee6b39a73742cd192161405c9fce42513e5ccef62934d",
+      "ledger": 6506550,
+      "value": null,
+      "method": "seed",
+      "args": [
+        8,
+        "GACWBST4RHJIBJO6PFLVMTSWKVNLZVUEGC23WDWEMGKHV4Z5J2OKAZBS",
+        "1000000000"
+      ]
+    },
+    {
+      "hash": "6a6069793e2062af6dfb5839b7f164f08465d2910bd47dab994caf6d321c3b33",
+      "ledger": 6506551,
+      "value": 9,
+      "method": "create_round",
+      "args": [
+        "BTC",
+        "1798557300"
+      ]
+    },
+    {
+      "hash": "7165d363648f58c88483164dc362ebc1eec1f1eadbd275be0324cef4c0d12139",
+      "ledger": 6506552,
+      "value": null,
+      "method": "seed",
+      "args": [
+        9,
+        "GACWBST4RHJIBJO6PFLVMTSWKVNLZVUEGC23WDWEMGKHV4Z5J2OKAZBS",
+        "1000000000"
+      ]
+    },
+    {
+      "hash": "63e9d0f485b6bf8fc71f077c7dd67bfae48bf17613da2293ce5c9754b4c901cd",
+      "ledger": 6506557,
+      "value": "10915171522026",
+      "method": "start_round",
+      "args": [
+        6
+      ]
+    },
+    {
+      "hash": "baba21e70ae248bc6c78698fc0b4282c5d5186630b7bd3485ee95e054267a487",
+      "ledger": 6506558,
+      "value": "4836468885935423393",
+      "method": "start_round",
+      "args": [
+        7
+      ]
+    }
+  ]
+}
