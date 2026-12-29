@@ -2,7 +2,7 @@ import { Contract, rpc, scValToNative, xdr, type Transaction } from '@stellar/st
 import deployment from '../chain/deployment.json'
 import archive from '../chain/snapshot.json'
 import type { Action, Activity, Market, Position, Quote, Receipt, Snapshot, Wallet } from './model'
-import { history, toMarket } from './feed'
+import { fetchEntries, history, mergeActivity, toMarket } from './feed'
 import { build, read, sc, server, retry, submit, v1, xlm } from './ledger'
 import { sign } from './wallet'
 export { connect, restore, disconnect } from './wallet'
@@ -45,73 +45,134 @@ function humanize(error: unknown) {
     return new Error('Testnet is unavailable. Try again shortly.')
   return new Error(text)
 }
-function contractKey(chain: Contract, name: string, id: number, account?: string) {
-  const key = xdr.ScVal.scvVec([
-    xdr.ScVal.scvSymbol(name),
-    sc.id(id),
-    ...(account ? [sc.address(account)] : []),
-  ])
-  return xdr.LedgerKey.contractData(
-    new xdr.LedgerKeyContractData({
-      contract: chain.address().toScAddress(),
-      key,
-      durability: xdr.ContractDataDurability.persistent(),
-    }),
-  )
+
+// Resolved markets and timed-out markets no longer change their odds, payouts
+// or oracle prices. Never cache wallet-specific escrow data on a public market.
+const completed = new Map<string, Market>()
+for (const m of initial.markets) {
+  if (m.result && (m.version === 1 || initial.contract === contract))
+    completed.set(m.version + '/' + m.id, m)
 }
-async function loadMarkets(version: 1 | 2, address?: string) {
+let lastWallet: WalletIndex | undefined
+type Holding = {
+  y: bigint
+  n: bigint
+  initial_yes: bigint
+  initial_no: bigint
+  seeded: bigint
+  deposited: bigint
+  paid: bigint
+  vault: bigint
+  claimed: boolean
+}
+type WalletIndex = { address: string; empty: Set<string> }
+async function loadMarkets(version: 1 | 2, now: number, index?: WalletIndex) {
   const chain = new Contract(contractId(version))
   const n = await read(chain.contractId(), 'count').catch((err) => {
     if (version === 1 && deployment.contractId) return 0
     throw err
   })
-  const markets: Market[] = []
-  const owned: number[] = []
   const tasks = []
-  for (let i = 1; i <= n; i++) {
-    tasks.push(contractKey(chain, 'Market', i))
-    if (address) {
-      tasks.push(contractKey(chain, version === 2 ? 'Account' : 'Holding', i, address))
-      if (version === 2) tasks.push(contractKey(chain, 'Action', i, address))
-    }
-  }
+  const markets = new Map<number, Market>()
+  const owned = new Map<number, Holding>()
   const escrows = new Map<number, Market['treasury']>()
-  for (let i = 0; i < tasks.length; i += 90) {
-    const { entries } = await server.getLedgerEntries(...tasks.slice(i, i + 90))
-    for (const entry of entries) {
-      const data = entry.val.contractData()
-      const [tag, id] = scValToNative(data.key())
-      const item = scValToNative(data.val())
-      if (tag === 'Market') markets.push(toMarket(item, id, version))
-      if (tag === 'Account' || tag === 'Holding') owned.push(id)
-      if (tag === 'Action')
-        escrows.set(id, {
-          recipient: item.recipient,
-          yes: item.yes,
-          amount: xlm(item.amount),
-          executed: item.executed,
-        })
+  for (let id = 1; id <= n; id++) {
+    const key = version + '/' + id
+    const frozen = completed.get(key)
+    if (frozen) markets.set(id, frozen)
+    else tasks.push({ name: 'Market', id })
+    if (index && !index.empty.has(key)) {
+      tasks.push({ name: version === 2 ? 'Account' : 'Holding', id, account: index.address })
+      if (version === 2) tasks.push({ name: 'Action', id, account: index.address })
     }
   }
-  if (n > 0 && !markets.length) throw Error('Market data unavailable.')
-  for (const m of markets) m.treasury = escrows.get(m.id)
-  return { markets: markets.sort((a, b) => a.id - b.id), owned }
+  await fetchEntries(chain, tasks, (tag, id, item) => {
+    if (tag === 'Market') markets.set(id, toMarket(item, id, version))
+    if (tag === 'Account' || tag === 'Holding') owned.set(id, item)
+    if (tag === 'Action')
+      escrows.set(id, {
+        recipient: item.recipient,
+        yes: item.yes,
+        amount: xlm(item.amount),
+        executed: item.executed,
+      })
+  })
+  if (n > 0 && !markets.size) throw Error('Market data unavailable.')
+  const list: Market[] = []
+  for (let id = 1; id <= n; id++) {
+    const m = markets.get(id)
+    if (!m) continue
+    const key = version + '/' + id
+    if (m.result || now >= m.deadline) completed.set(key, m)
+    // New positions and pledges cannot appear after trading closes. Check
+    // positive entries again for claims, vault collection and escrow release.
+    if (index && now >= m.closes && !owned.has(id) && !escrows.has(id)) index.empty.add(key)
+    list.push(escrows.has(id) ? { ...m, treasury: escrows.get(id) } : m)
+  }
+  const positions: Position[] = []
+  if (index) {
+    const held = list.filter((m) => owned.has(m.id))
+    for (let i = 0; i < held.length; i += 5) {
+      const found = await Promise.all(
+        held.slice(i, i + 5).map((m) => loadPosition(m, index.address, owned.get(m.id)!, now)),
+      )
+      for (const p of found) if (p) positions.push(p)
+    }
+  }
+  return { markets: list, positions }
+}
+
+// Same two integer floors as position() in the v2 Soroban contract. Reuse
+// account ledger entries instead of simulating a call for every historical lot.
+export function positionFromHolding(m: Market, h: Holding): Position {
+  const amount = (x: number) => BigInt(Math.round(x * 1e7))
+  const ratio = (owned: bigint, pool: bigint, total: bigint) =>
+    total === 0n ? 0n : (owned * pool) / total
+  const payout = (shares: bigint, face: number, units?: string) =>
+    xlm(
+      ratio(shares, amount(face), BigInt(units ?? '0')) +
+        ratio(h.seeded, amount(m.reserve) - amount(face), amount(m.seeded)),
+    )
+  return {
+    id: m.id,
+    version: m.version,
+    yes: payout(h.y, m.yesFace, m.yesUnits),
+    no: payout(h.n, m.noFace, m.noUnits),
+    seeded: xlm(h.seeded),
+    claimed: h.claimed,
+    deposited: xlm(h.deposited),
+    initialYes: xlm(h.initial_yes),
+    initialNo: xlm(h.initial_no),
+    paid: xlm(h.paid),
+    vault: xlm(h.vault),
+    available: 0,
+    refundable: xlm(h.deposited + h.seeded),
+  }
 }
 async function loadPosition(
-  version: 1 | 2,
-  id: number,
+  m: Market,
   address: string,
+  h: Holding,
+  now: number,
 ): Promise<Position | undefined> {
-  const contract = contractId(version)
-  const p = await read(contract, 'position', sc.id(id), sc.address(address))
-  if (!p || (!p.deposited && !p.seeded && !p.vault && !p.if_yes && !p.if_no && !p.claimed)) return
-  let available = 0
-  if (version === 2 && p.deposited > 0n && !p.claimed) {
-    const preview = await read(contract, 'preview', sc.id(id), sc.address(address), sc.money(0)).catch(
-      () => null,
-    )
-    if (preview?.eligible) available = xlm(preview.amount)
+  const { version, id } = m
+  if (version === 2) {
+    if (!h.deposited && !h.seeded && !h.vault && !h.y && !h.n && !h.claimed) return
+    const p = positionFromHolding(m, h)
+    if (h.deposited > 0n && !h.claimed && now >= m.opens && now < m.closes) {
+      const q = await read(
+        contractId(version),
+        'preview',
+        sc.id(id),
+        sc.address(address),
+        sc.money(0),
+      ).catch(() => null)
+      if (q?.eligible) p.available = xlm(q.amount)
+    }
+    return p
   }
+  const p = await read(contractId(version), 'position', sc.id(id), sc.address(address))
+  if (!p || (!p.deposited && !p.seeded && !p.if_yes && !p.if_no && !p.claimed)) return
   return {
     id,
     version,
@@ -119,13 +180,11 @@ async function loadPosition(
     no: xlm(p.if_no),
     seeded: xlm(p.seeded),
     claimed: p.claimed,
-    deposited: xlm(version === 1 ? p.deposited - p.seeded : p.deposited),
-    initialYes: version === 2 ? xlm(p.initial_yes) : undefined,
-    initialNo: version === 2 ? xlm(p.initial_no) : undefined,
+    deposited: xlm(p.deposited - p.seeded),
     paid: xlm(p.paid),
-    vault: xlm(p.vault),
-    available,
-    refundable: xlm(version === 1 ? p.deposited : p.deposited + p.seeded),
+    vault: 0,
+    available: 0,
+    refundable: xlm(p.deposited),
   }
 }
 async function balance(address: string) {
@@ -135,54 +194,57 @@ async function balance(address: string) {
   const { entries } = await server.getLedgerEntries(ledgerKey)
   return entries.length ? xlm(BigInt(entries[0].val.account().balance().toString())) : 0
 }
-let cachedActivity: Activity[] = initial.contract === contract ? initial.activity : []
-let lastLedger = initial.contract === contract ? initial.ledger : 6455570
-async function activityAt(ledger: number, markets: Market[]) {
-  const start = Math.max(ledger - 90000, lastLedger - 2)
-  const queries = versions.filter((v) => markets.some((m) => m.version === v))
-  const events = (
-    await Promise.all(
-      queries.map((v) =>
-        history(
-          v,
-          start,
-          markets.filter((m) => m.version === v),
-        ),
-      ),
-    )
-  ).flat()
-  const activity = new Map<string, Activity>()
-  for (const e of [...events, ...cachedActivity]) activity.set([e.hash, e.id, e.action].join('-'), e)
-  cachedActivity = Array.from(activity.values())
-    .sort((a, b) => b.time - a.time)
-    .slice(0, 1500)
-  lastLedger = Math.max(lastLedger, ledger)
-  return cachedActivity
+
+const cachedActivity = new Map<1 | 2, Activity[]>()
+const cursors = new Map<1 | 2, number>()
+for (const v of versions) {
+  if (v === 1 || initial.contract === contract) {
+    const saved = initial.activity.filter((a) => a.version === v)
+    if (saved.length) {
+      cachedActivity.set(v, saved)
+      cursors.set(v, initial.ledger)
+    }
+  }
+}
+type Health = Awaited<ReturnType<typeof server.getHealth>>
+async function activityAt(head: Health, markets: Market[]) {
+  await Promise.all(
+    versions.map(async (v) => {
+      const list = markets.filter((m) => m.version === v)
+      if (!list.length) return
+      const last = cursors.get(v)
+      try {
+        const events = await history(v, last ? last - 2 : undefined, list, head)
+        if (events.length) cachedActivity.set(v, mergeActivity(events, cachedActivity.get(v) ?? []))
+        cursors.set(v, Math.max(cursors.get(v) ?? 0, head.latestLedger))
+      } catch {
+        // Keep this deployment's cursor for retry without blocking the other.
+      }
+    }),
+  )
+  return versions.flatMap((v) => cachedActivity.get(v) ?? []).sort((a, b) => b.time - a.time)
 }
 export async function snapshot(address?: string): Promise<Snapshot> {
   try {
-    const [data, current, funds] = await Promise.all([
-      Promise.all(versions.map(async (v) => ({ version: v, ...(await loadMarkets(v, address)) }))),
-      server.getLatestLedger(),
+    if (address !== lastWallet?.address)
+      lastWallet = address ? { address, empty: new Set() } : undefined
+    const index = lastWallet
+    const current = await retry(() => server.getHealth())
+    // Only the ledger timestamp can establish irreversible end-of-market dates.
+    const now = Number(
+      (current as Health & { latestLedgerCloseTime?: string }).latestLedgerCloseTime ?? 0,
+    )
+    const [data, funds] = await Promise.all([
+      Promise.all(versions.map((v) => loadMarkets(v, now, index))),
       address ? balance(address) : undefined,
     ])
     const markets = data.flatMap((d) => d.markets)
-    const activity = await activityAt(current.sequence, markets).catch(() => cachedActivity)
-    const positions: Position[] = []
-    if (address)
-      for (const { version, owned } of data)
-        for (let i = 0; i < owned.length; i += 5) {
-          const found = await Promise.all(
-            owned.slice(i, i + 5).map((id) => loadPosition(version, id, address)),
-          )
-          for (const p of found) if (p) positions.push(p)
-        }
     return {
       markets,
-      activity,
-      positions,
+      activity: await activityAt(current, markets),
+      positions: data.flatMap((d) => d.positions),
       balance: funds,
-      ledger: current.sequence,
+      ledger: current.latestLedger,
       contract,
       source: 'live',
     }

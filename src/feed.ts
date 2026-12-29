@@ -1,9 +1,12 @@
-import { scValToNative } from '@stellar/stellar-sdk'
-import { read, server, sc, v1, xlm } from './ledger'
+import { Contract, scValToNative, xdr } from '@stellar/stellar-sdk'
+import { read, server, sc, v1, xlm, retry } from './ledger'
 import type { Activity, Asset, Market, Snapshot } from './model'
 import deployment from '../chain/deployment.json'
+import archive from '../chain/snapshot.json'
 
 type Version = 1 | 2
+type Health = { latestLedger: number; oldestLedger: number }
+const initial = archive as Snapshot
 type Pool = { reserve: bigint; yes_face: bigint; no_face: bigint }
 type MarketData = Pool & {
   question: string
@@ -62,19 +65,35 @@ export function toMarket(m: MarketData, id: number, version: Version): Market {
   }
 }
 const contractId = (v: Version) => (v === 2 ? deployment.contractId : v1)
+
+// RPC can end a page early after scanning 10,000 ledgers, even when the
+// contract emitted no events in that span. Only stop at the requested head.
 export async function history(
   version: Version,
   from = version === 1 ? 6455570 : deployment.deployedLedger,
   markets: Market[] = [],
+  health?: Health,
 ) {
+  const head = health ?? (await server.getHealth())
+  let start = Math.max(from, head.oldestLedger)
+  if (start > head.latestLedger) return []
   const filters = [{ type: 'contract' as const, contractIds: [contractId(version)] }]
-  const since = from
+  const seeds = new Map(markets.map((m) => [m.id, BigInt(Math.round(m.seeded * 1e7))]))
   const found: Activity[] = []
   let cursor: string | undefined
-  for (let page = 0; page < 10; page++) {
-    const response = await server.getEvents(
-      cursor ? { filters, cursor, limit: 500 } : { filters, startLedger: since, limit: 500 },
-    )
+  for (;;) {
+    const response = await retry(() =>
+      server.getEvents(
+        cursor ? { filters, cursor, limit: 500 } : { filters, startLedger: start, limit: 500 },
+      ),
+    ).catch(async (error) => {
+      // The first ledger can expire between getHealth and the initial request.
+      if (cursor || start !== head.oldestLedger) throw error
+      const current = await server.getHealth()
+      if (current.oldestLedger <= start) throw error
+      start = current.oldestLedger
+      return server.getEvents({ filters, startLedger: start, limit: 500 })
+    })
     for (const e of response.events) {
       const [tag, id, user] = e.topic.map((t) => scValToNative(t))
       if (tag !== 'activity' || e.inSuccessfulContractCall === false) continue
@@ -89,39 +108,94 @@ export async function history(
         amount: xlm(v.amount),
         yes: v.yes,
         face: ['start', 'settle'].includes(v.action) ? undefined : xlm(v.face),
-        yesPct:
-          v.reserve != null
-            ? poolOdds(
-                v,
-                version === 2
-                  ? BigInt(Math.round((markets.find((m) => m.id === id)?.seeded ?? 0) * 1e7))
-                  : 0n,
-              )
-            : undefined,
+        yesPct: v.reserve != null ? poolOdds(v, version === 2 ? (seeds.get(id) ?? 0n) : 0n) : undefined,
       })
     }
-    if (response.events.length < 500 || !response.cursor) break
-    cursor = response.cursor
+    const next = response.cursor
+    if (!next || cursor === next) break
+    // End-of-range cursors encode a Stellar TOID followed by MAX_UINT32.
+    if (/^\d+-4294967295$/.test(next)) {
+      const scanned = Number(BigInt(next.split('-')[0]) >> 32n)
+      if (scanned >= Math.min(head.latestLedger, response.latestLedger)) break
+    }
+    cursor = next
   }
   return found.reverse()
 }
-export async function listMarkets(version: Version, count: number): Promise<Market[]> {
-  const id = contractId(version)
-  const markets: Market[] = []
-  for (let i = 1; i <= count; i += 6) {
-    const group = Array.from({ length: Math.min(6, count + 1 - i) }, (_, j) => i + j)
-    markets.push(
-      ...(await Promise.all(
-        group.map(async (n) => toMarket(await read(id, 'market', sc.id(n)), n, version)),
-      )),
-    )
+
+export function mergeActivity(recent: Activity[], prior: Activity[]): Activity[] {
+  const indexed = new Map<string, Activity>()
+  // Newest-first, including reverse operation order within each transaction.
+  for (const event of [...recent, ...prior]) {
+    const key = [event.version, event.hash, event.id, event.action].join('/')
+    if (!indexed.has(key)) indexed.set(key, event)
   }
-  return markets
+  return Array.from(indexed.values()).sort((a, b) => b.time - a.time)
+}
+
+// Read up to 90 keys per request. Build keys lazily so several weeks of
+// quarter-hour rounds never allocate all the XDR structures in one batch.
+export async function fetchEntries(
+  chain: Contract,
+  keys: { name: string; id: number; account?: string }[],
+  accept: (name: string, id: number, item: ReturnType<typeof scValToNative>) => void,
+) {
+  let cursor = 0
+  async function worker() {
+    while (cursor < keys.length) {
+      let end = Math.min(cursor + 90, keys.length)
+      // Keep a market, its account and its pledge on one ledger snapshot.
+      while (end < keys.length && end > cursor && keys[end].id === keys[end - 1].id) end--
+      if (end === cursor) throw Error('Too many keys for one market.')
+      const batch = keys.slice(cursor, end)
+      cursor = end
+      const page = batch.map(({ name, id, account }) => {
+        const key = xdr.ScVal.scvVec([
+          xdr.ScVal.scvSymbol(name),
+          sc.id(id),
+          ...(account ? [sc.address(account)] : []),
+        ])
+        return xdr.LedgerKey.contractData(
+          new xdr.LedgerKeyContractData({
+            contract: chain.address().toScAddress(),
+            key,
+            durability: xdr.ContractDataDurability.persistent(),
+          }),
+        )
+      })
+      const { entries } = await retry(() => server.getLedgerEntries(...page))
+      for (const entry of entries) {
+        const data = entry.val.contractData()
+        const [name, id] = scValToNative(data.key())
+        accept(name, id, scValToNative(data.val()))
+      }
+    }
+  }
+  await Promise.all([worker(), worker(), worker()])
+}
+export async function listMarkets(version: Version, count: number): Promise<Market[]> {
+  const markets: Market[] = []
+  const keys = Array.from({ length: count }, (_, i) => ({ name: 'Market', id: i + 1 }))
+  await fetchEntries(new Contract(contractId(version)), keys, (_, id, item) =>
+    markets.push(toMarket(item, id, version)),
+  )
+  return markets.sort((a, b) => a.id - b.id)
 }
 export async function publicSnapshot(version: Version): Promise<Snapshot> {
   const contract = contractId(version)
-  const current = await server.getLatestLedger()
+  const current = await server.getHealth()
   const markets = await listMarkets(version, await read(contract, 'count'))
-  const activity = await history(version, undefined, markets)
-  return { markets, activity, positions: [], ledger: current.sequence, contract, source: 'snapshot' }
+  const prior =
+    version === 1 || initial.contract === contract
+      ? initial.activity.filter((a) => a.version === version)
+      : []
+  const events = await history(version, undefined, markets, current)
+  return {
+    markets,
+    activity: mergeActivity(events, prior),
+    positions: [],
+    ledger: current.latestLedger,
+    contract,
+    source: 'snapshot',
+  }
 }

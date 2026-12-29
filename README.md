@@ -1,10 +1,18 @@
 # Orbit PMM
 
+**[Open the live dApp](https://orbitpmm.vercel.app/) · [Watch the 85-second walkthrough](https://orbitpmm.vercel.app/demo.mp4) · [Trace the featured payout](https://orbitpmm.vercel.app/#market/2/2/receipt/GABMTH3IQK4XKMJCFXHCIKW7JOCB67LLW5RKZSPK63G72HL63RTOIGN6)**
+
 Orbit is a Stellar Testnet prediction market. Choose Yes or No, see the minimum payout for a correct prediction, and track the credits from later trades. A later buyer on your side cannot dilute that minimum. A voluntary release, switch or sale changes what you hold.
 
-[Watch the captioned demo](public/demo.mp4) · [Inspect the v2 contract](https://stellar.expert/explorer/testnet/contract/CAFQYV344HMRXWXBTH43HSRWJH4ALHIQOP6HAQG5LOG3KS7TYNWFOXIY) · [Read the contract guide](contract/README.md) · [Testnet results](VALIDATION.md) · [Verify the transactions](chain/README.md)
+[Inspect the v2 contract](https://stellar.expert/explorer/testnet/contract/CAFQYV344HMRXWXBTH43HSRWJH4ALHIQOP6HAQG5LOG3KS7TYNWFOXIY) · [Read the contract guide](contract/README.md) · [Testnet results](VALIDATION.md) · [Verify the transactions](chain/README.md)
 
 ![Orbit markets](docs/markets.webp)
+
+## See the payout change
+
+A 20 XLM No purchase in the walkthrough earned a conditional payout of 37.5497458 XLM. A different wallet bought 40 XLM of Yes, raising the first payout to 37.7466480. A 100 XLM purchase on the same side left that payout unchanged. Each row of the [receipt](https://orbitpmm.vercel.app/#market/2/2/receipt/GABMTH3IQK4XKMJCFXHCIKW7JOCB67LLW5RKZSPK63G72HL63RTOIGN6) links to the corresponding Stellar transaction.
+
+The app runs on Vercel. A private Railway service operates the two automated jobs. Ordinary visitors can explore the app and receipts without signing in. The [submission summary](SUBMISSION.md) links to the contract and test evidence.
 
 ## Run locally
 
@@ -35,7 +43,7 @@ The original five v1 markets are under **Filter → Pilot**. Their balances and 
 
 ## Automated rounds
 
-In separate terminals, run `npm run rounds` for 15-minute XLM and BTC markets and `npm run escrow` for conditional payments. Each worker uses its own Friendbot-funded account. The website works independently of these background processes. The workers need to run for automatic submissions. Eligible users can also trigger the contract actions through the interface.
+The published pilot runs both jobs independently of the website. To operate your own deployment, use `PORT=3100 npm run worker` to run both jobs, or use separate terminals for `npm run rounds` and `npm run escrow`. Each worker uses its own Friendbot-funded account. The website works independently of these background processes. The workers need to run for automatic submissions. Eligible users can also trigger the contract actions through the interface.
 
 The deployed v2 contract reads Reflector prices, accepts only the exact expected timestamps, and resolves a tie as Yes. It allows a five-minute window for each observation. Missing data leaves the pool refundable at its deadline. [Round scheduling and verification](rounds/README.md)
 
@@ -64,3 +72,7 @@ flowchart LR
 - See [the contract API](CONTRACT.md), [browser transactions](tests/browser-receipts.json) and [walkthrough transactions](chain/walkthrough.json).
 
 The frontend and jobs are restricted to Stellar Testnet. The pilot has no real-money mode.
+
+## License
+
+The project source is available under the [MIT License](LICENSE). Third-party packages, fonts and brand marks retain their respective licenses and ownership.

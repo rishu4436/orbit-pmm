@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises'
+import deployment from '../chain/deployment.json'
 import { setTimeout as delay } from 'node:timers/promises'
 import { Contract, Keypair, scValToNative, xdr } from '@stellar/stellar-sdk'
 import { build, network, read as readLedger, sc, server, submit } from '../src/ledger.ts'
@@ -14,9 +14,41 @@ import {
 } from './schedule.ts'
 
 const feed = new Contract(FEED)
-const key = Keypair.random() // This process owns one ephemeral Testnet-only LP wallet.
-const source = key.publicKey()
-const address = sc.address(source)
+let key = Keypair.random()
+let preparedUntil = 0
+const contract = new Contract(deployment.contractId)
+const created = new Map<Ticker, number>()
+const funded = new Map<Ticker, number>()
+const active = new Map<Ticker, { id: number; opens: number }>()
+let lastOperation: { method: string; ledger: number; hash: string } | undefined
+let lastLedgerTime = 0
+
+// An interrupted Friendbot response can still have funded the wallet.
+// Recheck it on-chain before requesting funding again.
+export async function ensureAccount(wallet: Keypair) {
+  const account = xdr.LedgerKey.account(new xdr.LedgerKeyAccount({ accountId: wallet.xdrPublicKey() }))
+  const { entries } = await server.getLedgerEntries(account)
+  if (entries.length) return BigInt(entries[0].val.account().balance().toString())
+  const response = await fetch('https://friendbot.stellar.org/?addr=' + wallet.publicKey(), {
+    signal: AbortSignal.timeout(45000),
+  })
+  if (!response.ok) throw Error('Friendbot funding failed: ' + response.status)
+  await server.getAccount(wallet.publicKey())
+  return 10_000n * 10_000_000n
+}
+
+async function prepare() {
+  if (Date.now() < preparedUntil) return
+  if (deployment.oracle !== FEED) throw Error('Wrong feed')
+  await verifyNetwork()
+  if ((await ensureAccount(key)) < 300n * 10_000_000n) {
+    // Stay able to pay fees and seed another pair of pools after LP losses.
+    const replacement = Keypair.random()
+    await ensureAccount(replacement)
+    key = replacement
+  }
+  preparedUntil = Date.now() + 300_000
+}
 const symbol = (s: string) => xdr.ScVal.scvSymbol(s)
 const u32 = sc.id
 const u64 = sc.time
@@ -26,11 +58,33 @@ async function read<T>(contract: Contract, method: string, ...args: xdr.ScVal[])
   return readLedger(contract.contractId(), method, ...args)
 }
 
+// A lost RPC response is not confirmation of failure. Hold a single outstanding
+// creation or seed per asset until the ledger confirms it or its time bound passes.
+const uncertain = new Map<string, { hash: string; until: number }>()
+async function recover(key: string) {
+  const record = uncertain.get(key)
+  if (!record) return
+  const receipt = await server.getTransaction(record.hash)
+  if (receipt.status === 'NOT_FOUND' && Number(receipt.latestLedgerCloseTime) <= record.until)
+    throw Error('Awaiting previous transaction')
+  uncertain.delete(key)
+  if (receipt.status === 'SUCCESS' && receipt.returnValue) return scValToNative(receipt.returnValue)
+}
 async function invoke(contract: Contract, name: string, ...args: xdr.ScVal[]) {
-  const account = await server.getAccount(source)
+  const account = await server.getAccount(key.publicKey())
   const tx = await server.prepareTransaction(build(account, contract.call(name, ...args)))
   tx.sign(key)
+  const label =
+    name === 'create_round'
+      ? 'create:' + scValToNative(args[0])
+      : name === 'seed'
+        ? 'seed:' + scValToNative(args[0])
+        : null
+  if (label)
+    uncertain.set(label, { hash: tx.hash().toString('hex'), until: Number(tx.timeBounds!.maxTime) })
   const receipt = await submit(tx)
+  if (label) uncertain.delete(label)
+  lastOperation = { method: name, ledger: receipt.ledger, hash: receipt.hash }
   console.log(
     JSON.stringify(
       {
@@ -49,6 +103,7 @@ async function ledgerTime() {
   const time = Number(latest.closeTime)
   if (!Number.isSafeInteger(time) || Math.abs(time - Date.now() / 1000) > 60)
     throw Error('Current Testnet ledger time unavailable')
+  lastLedgerTime = time
   return time
 }
 
@@ -112,7 +167,7 @@ type Round = {
 type Position = { seeded: bigint; claimed: boolean }
 
 const provisioned = new Map<Ticker, number>()
-const tracked = new Map<number, number>()
+const tracked = new Map<number, { closes: number; owner: string }>()
 const done = new Map<Ticker, number>()
 
 async function roundId(contract: Contract, asset: Ticker, opens: number) {
@@ -132,12 +187,25 @@ async function lookup(contract: Contract, asset: Ticker, opens: number, id: numb
 
 async function provision(contract: Contract, asset: Ticker, opens: number) {
   if (provisioned.get(asset) === opens) return
+  const recovered = await recover('create:' + asset)
+  if (recovered) created.set(asset, Number(recovered))
   let id = await roundId(contract, asset, opens)
-  if (!id) id = Number(await invoke(contract, 'create_round', symbol(asset), u64(opens)))
+  if (!id) {
+    id = Number(await invoke(contract, 'create_round', symbol(asset), u64(opens)))
+    created.set(asset, id)
+  }
+  await recover('seed:' + id)
   const market = await lookup(contract, asset, opens, id)
-  if (market.seeded < 2n) await invoke(contract, 'seed', u32(id), address, seed)
-  tracked.set(id, Number(market.closes))
+  if (market.seeded < 2n) {
+    // create_round is unique per asset/boundary. Only the writer with the
+    // successful receipt may seed, even during overlapping deployments.
+    if (created.get(asset) !== id) throw Error('Awaiting creator funding')
+    const owner = key.publicKey()
+    tracked.set(id, { owner, closes: Number(market.closes) })
+    await invoke(contract, 'seed', u32(id), sc.address(owner), seed)
+  }
   provisioned.set(asset, opens)
+  funded.set(asset, id)
 }
 
 // Price arguments never come from the keeper. This read avoids wasting fees when
@@ -157,13 +225,17 @@ async function observe(contract: Contract, asset: Ticker, boundary: number) {
     const m = await lookup(contract, asset, opens, id)
     const action = observationAction(m, boundary)
     if (action) await invoke(contract, action, u32(id))
+    if (m.seeded >= 2n && opens === boundary && (m.open_price || action === 'start_round'))
+      active.set(asset, { id, opens })
   }
   done.set(asset, boundary)
 }
 
 async function collect(contract: Contract, now: number) {
-  for (const [id, closes] of tracked) {
+  for (const [id, { closes, owner }] of tracked) {
+    const address = sc.address(owner)
     if (closes > now) continue
+    uncertain.delete('seed:' + id)
     const m = await read<Round>(contract, 'market', u32(id))
     if (!m.result && now < Number(m.deadline)) continue
     const p = await read<Position>(contract, 'position', u32(id), address)
@@ -183,49 +255,60 @@ async function perform(label: string, work: () => Promise<void>) {
   }
 }
 
-async function run(watch: boolean) {
-  const deployment = JSON.parse(
-    await readFile(new URL('../chain/deployment.json', import.meta.url), 'utf8'),
-  )
-  if (!deployment.contractId || deployment.oracle !== FEED)
-    throw Error('Missing v2 deployment or wrong feed')
-  const contract = new Contract(deployment.contractId)
-  console.log('Stellar Testnet', contract.contractId(), 'LP', source)
-  const response = await fetch('https://friendbot.stellar.org/?addr=' + source, {
-    signal: AbortSignal.timeout(60000),
-  })
-  if (!response.ok) throw Error('Friendbot funding failed: ' + response.status)
+export function roundStatus() {
+  return {
+    lastLedgerTime,
+    active: Object.fromEntries([...active].filter(([, v]) => v.opens + PERIOD > lastLedgerTime)),
+    funded: Object.fromEntries(
+      [...funded].map(([asset, id]) => [asset, { id, opens: provisioned.get(asset) }]),
+    ),
+    outstandingLPs: tracked.size,
+    unconfirmed: uncertain.size,
+    lastOperation,
+  }
+}
+
+// Both the CLI and HTTP service await a full cycle before scheduling the next.
+export async function keeperCycle() {
+  await prepare()
+  const slot = schedule(await ledgerTime())
+  let success = true
+  if (slot.inWindow) {
+    for (const asset of TICKERS) {
+      const ok = await perform('observe ' + asset, () => observe(contract, asset, slot.boundary))
+      success &&= ok
+    }
+  }
+  for (const asset of TICKERS) {
+    const ok = await perform('provision ' + asset, () => provision(contract, asset, slot.next))
+    success &&= ok
+  }
+  await collect(contract, await ledgerTime())
+  if (!success) throw Error('Incomplete round cycle')
+}
+
+async function cli() {
+  if (process.argv.includes('--check')) {
+    await verifyNetwork()
+    await Promise.all(TICKERS.map(check))
+    return
+  }
+  const watch = process.argv.includes('--watch')
+  if (!watch && !process.argv.includes('--once')) throw Error('Choose --check, --once, or --watch')
+  console.log('Stellar Testnet', contract.contractId(), 'LP', key.publicKey())
   do {
-    const ok = await perform('cycle', async () => {
-      const slot = schedule(await ledgerTime())
-      let success = true
-      for (const asset of TICKERS) {
-        if (slot.inWindow) {
-          const current = await perform('observe ' + asset, () =>
-            observe(contract, asset, slot.boundary),
-          )
-          success &&= current
-        }
-      }
-      for (const asset of TICKERS) {
-        const funded = await perform('provision ' + asset, () => provision(contract, asset, slot.next))
-        success &&= funded
-      }
-      await collect(contract, await ledgerTime())
-      if (!success) throw Error('Incomplete round cycle')
-    })
+    const ok = await perform('cycle', keeperCycle)
     if (!watch) {
       if (!ok) process.exitCode = 1
       return
     }
-    const now = Math.floor(Date.now() / 1000)
-    const wait = schedule(now).sleep
+    const wait = schedule(Math.floor(Date.now() / 1000)).sleep
     await delay(1000 * (ok ? wait : Math.min(20, wait)))
   } while (watch)
 }
 
-await verifyNetwork()
-if (process.argv.includes('--check')) await Promise.all(TICKERS.map(check))
-else if (process.argv.includes('--once') || process.argv.includes('--watch'))
-  await run(process.argv.includes('--watch'))
-else throw Error('Choose --check, --once, or --watch')
+if (/(^|[/\\])keeper\.(ts|js)$/.test(process.argv[1] ?? ''))
+  void cli().catch((error) => {
+    console.error(error.message)
+    process.exitCode = 1
+  })
