@@ -2,7 +2,7 @@
 
 [Watch the 85-second demo](public/demo.mp4) · [View the receipt](docs/receipt.webp) · [Inspect the contract](https://stellar.expert/explorer/testnet/contract/CAFQYV344HMRXWXBTH43HSRWJH4ALHIQOP6HAQG5LOG3KS7TYNWFOXIY)
 
-On December 29, 2026, we tested Orbit on Stellar Testnet using demo wallets and free test XLM. We verified 135 distinct transaction receipts. Payouts are conditional on the indicated result.
+On December 29, 2026, we tested Orbit on Stellar Testnet using demo wallets and free test XLM. The initial pilot checks verified 135 distinct transaction receipts. The public deployment test below covers 13 additional transactions. Payouts are conditional on the indicated result.
 
 ## One prediction from the walkthrough
 
@@ -29,10 +29,25 @@ The first two rounds ran from 15:00 to 15:15 UTC. Reflector supplied both prices
 
 A browser wallet bought [4 XLM of Yes](https://stellar.expert/explorer/testnet/tx/c52c7f7867e4964c56effab24d04ae84c0d1d29ab6c4cdd317b3ee41afa17441) and [2 XLM of No](https://stellar.expert/explorer/testnet/tx/a4c2ee6875d6aac9ea264671f0ea28140d7ca18a6c3400ab7bdfc7e891a7ba10) in round #6. It [claimed 4.1212195 XLM](https://stellar.expert/explorer/testnet/tx/df1373d540bda41cebe3de7dc62f1d1098742a6642006eb31ccda6bd33f8d4d2) after settlement. The same wallet [pledged 1 XLM on No](https://stellar.expert/explorer/testnet/tx/948a611de457a99aa1c782151ed77928f8d8457c10825944c9ef4428beb8f6a2). The escrow worker [paid the recipient](https://stellar.expert/explorer/testnet/tx/013083243a74a50f58536cd09cb19cff799867542de3a520a632739d0c9e0391). The [round verifier](rounds/verify.ts) checks both native transfers, including the exact amounts and destinations.
 
+## Public deployment test
+
+On December 29, 2026 a new temporary wallet used the [public app](https://orbitpmm.vercel.app/) to buy [4 XLM of Yes](https://stellar.expert/explorer/testnet/tx/d9116832d0a708a6b3fa1c4900f15cd9a720e2b10dbb430ad1a68ff1fae17ed0) and [2 XLM of No](https://stellar.expert/explorer/testnet/tx/87662535635a7e08cf4ad1e899e120c667baaa4ce0156480ca681bd2c9f1b274) in XLM round #10. It [pledged 1 XLM on No](https://stellar.expert/explorer/testnet/tx/30e1a1c86ba3681d7ec442e3fc0bf0568202de5261c9550c0caba5921a228c6b). The local worker processes were stopped before these trades.
+
+The Railway service performed the 15:45 UTC rollover. Each closing price matched the next opening price. The table rounds the displayed prices.
+
+| Asset | Settlement | Closing price | Next market |
+| --- | --- | ---: | --- |
+| XLM | [#10 · YES](https://stellar.expert/explorer/testnet/tx/d8778a9856b890b72a1907fa70369c7604462b595fffabdc94b0979fa41c1ae7) | $0.1088709 | [Opened #12](https://stellar.expert/explorer/testnet/tx/8a35bd9357c326e129f4ab8e1f258da9140f616e9a1852ca3a5281e8b0f08826) |
+| BTC | [#11 · YES](https://stellar.expert/explorer/testnet/tx/75aab10f3e160ac3b2e5dad5cc30362012dd35efad339a8ac19a847214cfd020) | $48238.3222591 | [Opened #13](https://stellar.expert/explorer/testnet/tx/ef3c5e6ea4e3c0a3725368f814b9ff6c44a536220318d25069d3e960a70b7982) |
+
+The wallet [claimed 7.5446897 test XLM](https://stellar.expert/explorer/testnet/tx/3d8e60d73d83438e3ddaf313ed032fbd8b6c5dd72815ac45bf0e81d81b194736). The escrow worker [returned the pledge to the original wallet](https://stellar.expert/explorer/testnet/tx/9cbb6f25f308996d635c5627fad678fbcea743cdd7ef79d24ad561862aeb45cf). We checked the destination and amount of both native asset transfers. The service also seeded the next [XLM round](https://stellar.expert/explorer/testnet/tx/7e426f9c18b28a05743223d324d8820fe5790e50c9cb01fd5e5281682b2debe5) and [BTC round](https://stellar.expert/explorer/testnet/tx/3aa5b47ec50c8f628fb8a3fd9a28c1036fd4ecdc0c25a076e044cc331c31ad61) for 16:00 UTC.
+
+[Inspect the public wallet receipt](https://orbitpmm.vercel.app/#market/2/10/receipt/GAJ5DIE2VD5ZIJLIJU5X4SAP3TJMCXVD7F6OFANHAPWZ5NZVA7WWMD2Z).
+
 ## Additional checks
 
 - The [browser tests](tests/ui.mjs) covered layouts from 320 to 1,800 pixels, search, filtering, bookmarks, share links, wallet selection and receipt display.
 - A [separate creator session](tests/creator-receipts.json) created and seeded a manual market with 50 test XLM. The creator bought Yes for 12, resolved the market and claimed the entire 62 XLM pool as its only trader and liquidity provider. [Other wallet tests](tests/browser-receipts.json) included a virtual WebAuthn authenticator. Hardware passkeys and the Freighter extension were not used in the recorded tests.
 - A separate contract instance ran [18 transactions](chain/qa-receipts.json), including [switching sides](https://stellar.expert/explorer/testnet/tx/4d3c555e804033e408effcfd28a0e55c73af7a975801f125c23167c7d2b75356), [selling a position for 53.6813431 XLM](https://stellar.expert/explorer/testnet/tx/3a2e0b04f4ad12651ef81fc4c06d4b6b4dca15a5aee13a3b744071847ea471db), [a vault payout](https://stellar.expert/explorer/testnet/tx/271549d99c9b9a49a8afc179a0e8ed1bc6b7ac3d3ba014d82317192a1f50659f) and [a 212 XLM timeout refund](https://stellar.expert/explorer/testnet/tx/25984f10a4657a79c1058e91a53c399a4245affdd0ccaec974c9853d288272ff).
-- The production build, 19 TypeScript tests and nine Rust tests passed. The Rust suite ran both natively and with the deployed WebAssembly module in the local host. The [contract guide](contract/README.md) explains the scope of the tests.
+- The production build, 25 TypeScript tests and nine Rust tests passed. The Rust suite ran both natively and with the deployed WebAssembly module in the local host. The [contract guide](contract/README.md) explains the scope of the tests.
 - Use the [project commands](README.md#checks-and-packaging) to repeat the checks. Historical RPC lookups depend on Testnet data retention. The walkthrough and saved event replay work independently of the network.

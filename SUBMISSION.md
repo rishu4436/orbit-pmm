@@ -16,6 +16,12 @@ The [v2 contract](https://stellar.expert/explorer/testnet/contract/CAFQYV344HMRX
 
 **Try it** with **Connect wallet → Temporary wallet**. Select an open v2 market, review the minimum winning payout, submit a prediction and open **Your payout → Payout receipt**. This pilot uses free test XLM and demonstration wallets. A losing prediction can pay zero.
 
+## Public deployment evidence
+
+[Verified hosted round](VALIDATION.md#public-deployment-test) · [Wallet receipt after settlement](https://orbitpmm.vercel.app/#market/2/10/receipt/GAJ5DIE2VD5ZIJLIJU5X4SAP3TJMCXVD7F6OFANHAPWZ5NZVA7WWMD2Z)
+
+At the 15:45 UTC close, the hosted service settled both markets and opened their successors. A browser wallet claimed 7.5446897 test XLM. The pledge was conditional on No, so the service returned the 1 test XLM to the funder when Yes won.
+
 ## Implementation and scope
 
 - **Network** — Stellar Testnet, native test XLM.

@@ -26,3 +26,9 @@ Freighter must be on Stellar Testnet. Signed transactions are checked against th
 After a Testnet reset, build the Rust module following [the contract guide](../contract/README.md). To provision a new pilot, run `NEW_PILOT=1 node --use-env-proxy --import tsx chain/deploy.ts ../my-orbit-test-wallets`. This writes replacement deployment and pilot receipt files, so use a fresh checkout to preserve the original evidence. The test wallet directory must be outside the website root. Use a new directory for each new deployment. The first test wallet resolves these five manual markets. Local keys stay outside the repository.
 
 The script uploads and verifies the module, funds paired liquidity and exit vaults, then places demo trades. To resume an interrupted pilot, run the same command without `NEW_PILOT=1` using the same directory. Rerun the QA script, start the keeper and refresh the snapshot. If the original v1 deployment has expired from Testnet, the adapter skips the unavailable pilot.
+
+## Maintaining Testnet storage
+
+Run `node --use-env-proxy --import tsx chain/renew.ts` to inspect the remaining lifetime of the v2 instance, code, and original manual pilot markets and positions known to the archive. The default command only reads. Adding `--extend` uses an ephemeral Friendbot wallet to extend eligible entries to 1,036,800 ledgers, roughly 60 days at five seconds per ledger. It compares the stored values before and after the operation.
+
+On December 29 we confirmed the [first 20 entries](https://stellar.expert/explorer/testnet/tx/d7be17bd8e1966149954a2f2f6dde16bcc4161de7a648db17acc8b82141f49d1) and [other eight entries](https://stellar.expert/explorer/testnet/tx/fa6061c50c1b0fe881988321db550bb73a33f4614f980568463c4eef2100b144) through at least ledger 7,543,845. An extension covers the listed entries once. Later positions, ongoing Testnet retention and network resets have their own lifecycles.
