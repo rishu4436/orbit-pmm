@@ -1,6 +1,6 @@
 // Entry point for a single Testnet worker. HTTP probes only read in-memory state.
 import { createServer } from 'node:http'
-import manifest from '../chain/deployment.json'
+import { target } from './target.ts'
 import { keeperCycle, roundStatus } from './keeper.ts'
 import { escrowCycle, escrowStatus } from './escrow.ts'
 import { schedule } from './schedule.ts'
@@ -68,7 +68,9 @@ function job(work: () => Promise<void>, interval: () => number) {
   }
   return { state, run, stop: () => clearTimeout(timer) }
 }
-const rounds = job(keeperCycle, () => Math.min(60, schedule(Math.floor(Date.now() / 1000)).sleep))
+const rounds = job(keeperCycle, () =>
+  Math.min(60, schedule(Math.floor(Date.now() / 1000), target.period).sleep),
+)
 const escrow = job(escrowCycle, () => (escrowStatus().remainingLedgers > 0 ? 2 : 30))
 function status() {
   const jobs = { rounds: rounds.state, escrow: escrow.state }
@@ -86,7 +88,7 @@ function status() {
     alive,
     state,
     network: 'Stellar Testnet',
-    contract: manifest.contractId,
+    contract: target.manifest.contractId,
     startedAt,
     uptimeSeconds: Math.floor((now - startedAt) / 1000),
     heartbeat: Math.max(...states.map((j) => j.heartbeat)),

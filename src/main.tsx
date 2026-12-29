@@ -1,3 +1,4 @@
+import { Walkthrough } from './Walkthrough'
 import { Buffer } from 'buffer'
 import { createRoot } from 'react-dom/client'
 import { useState, useEffect, useRef, useCallback } from 'react'
@@ -17,14 +18,32 @@ import {
   ArrowRightLeft,
 } from 'lucide-react'
 import type { Wallet, WalletMode, Snapshot, Market, Action, Receipt } from './model'
-import { now, short, key, stamp, money, v1, actionTitle, claimDue, errorText, explorer } from './util'
+import {
+  now,
+  short,
+  key,
+  stamp,
+  fmt,
+  money,
+  v1,
+  actionTitle,
+  claimDue,
+  errorText,
+  explorer,
+} from './util'
 import { Brand, Dialog, LinkOut, CopyButton, Spinner, Stat } from './visual'
-import { Hero, Markets } from './Markets'
+import { Markets } from './Markets'
+import { Hero } from './Hero'
 import { ActivityPage, Portfolio } from './History'
-import { Trade, CreateForm } from './Trade'
+import { Trade } from './Trade'
+import { People } from './People'
+import { CreateForm } from './Create'
+import { outcomeLabel } from './Review'
+import { AlertCenter } from './Alerts'
 import initial from '../chain/snapshot.json'
 import './design.css'
 import './app.css'
+import './orbit.css'
 
 Object.assign(globalThis, { Buffer })
 const api = () => import('./chain')
@@ -33,6 +52,7 @@ const nav = [
   ['markets', 'Markets'],
   ['portfolio', 'Portfolio'],
   ['activity', 'Activity'],
+  ['traders', 'Leaderboard'],
 ]
 const walletList = [
   ['temporary', WalletIcon, 'Temporary wallet', 'Free test XLM · This tab only'],
@@ -42,6 +62,7 @@ const walletList = [
 function Guide({ close }: { close: () => void }) {
   return (
     <>
+      <Walkthrough s={initial as Snapshot} />
       <video
         className="walkthrough"
         aria-label="Captioned Orbit Testnet walkthrough"
@@ -53,6 +74,9 @@ function Guide({ close }: { close: () => void }) {
         autoPlay
         muted
       />
+      <p className="guideCaption">
+        Recorded v2 walkthrough · New v3 markets include limit orders and challenges.
+      </p>
       <div className="guide">
         {(
           [
@@ -64,12 +88,12 @@ function Guide({ close }: { close: () => void }) {
             [
               ArrowUpRight,
               'Earn from the other side',
-              'Orbit shares 5% of each stake between the other side and liquidity providers. Follow the credits in your portfolio.',
+              'Orbit splits 5% of each stake between the other side and liquidity providers. Follow the credits in your portfolio.',
             ],
             [
               ArrowDownToLine,
               'Take Back or cash out',
-              'When eligible, recover part of your stake in exchange for some possible winnings. A funded vault can also buy your full position at a discount.',
+              'When eligible, recover part of your stake in exchange for some possible winnings. On v3, sell any percentage to a funded exit vault at its quoted discount.',
             ],
             [
               ArrowRightLeft,
@@ -79,7 +103,7 @@ function Guide({ close }: { close: () => void }) {
             [
               Clock3,
               'Claim after settlement',
-              'Reflector settles 15-minute rounds. Creators resolve other markets. If the deadline passes with no result, claim your remaining deposit.',
+              'Reflector prices settle timed rounds. Reviewed markets accept challenges before a decision becomes final. If the deadline passes with no result, claim your remaining deposit.',
             ],
           ] as const
         ).map(([Icon, name, text]) => (
@@ -124,7 +148,7 @@ function App() {
     creating = useRef(false)
   const [page, version, id, side] = path.slice(1).split('/')
   const selected = s.markets.find((m) => m.version === Number(version) && m.id === Number(id))
-  const current = ['activity', 'portfolio', 'market'].includes(page) ? page : 'markets'
+  const current = ['activity', 'portfolio', 'market', 'traders'].includes(page) ? page : 'markets'
   const open = (target: Modal) => {
     show(target)
     error('')
@@ -168,7 +192,8 @@ function App() {
   useEffect(() => {
     update(w)
     const timer = setInterval(() => {
-      if (!document.hidden && !waiting.current) update(w)
+      if (!waiting.current && (!document.hidden || localStorage.getItem('orbit:notify') === 'yes'))
+        update(w)
     }, 30000)
     const onFocus = () => {
       if (!waiting.current) update(w)
@@ -264,7 +289,10 @@ function App() {
     }
   }
   const orderMarket = order ? s.markets.find((m) => key(m) === key(order)) : undefined
-  const back = () => open(order?.type === 'create' && modal === 'confirm' ? 'create' : null)
+  const back = () =>
+    open(
+      (order?.type === 'create' || order?.type === 'interval') && modal === 'confirm' ? 'create' : null,
+    )
   return (
     <>
       <header>
@@ -282,6 +310,7 @@ function App() {
             ))}
           </nav>
           <div className="row rightNav">
+            <AlertCenter s={s} selected={selected} />
             <div className="testnet">
               <i /> Stellar Testnet
             </div>
@@ -293,11 +322,21 @@ function App() {
         </div>
       </header>
       <main>
+        {!!fault && (
+          <div className="wrap syncIssue" role="status">
+            {fault}{' '}
+            <button onClick={() => update(w)} disabled={loading}>
+              {loading ? 'Refreshing…' : 'Retry'}
+            </button>
+          </div>
+        )}
         {current === 'markets' ? (
           <>
-            <Hero guide={() => open('guide')} explore={explore} />
+            <Hero s={s} guide={() => open('guide')} explore={explore} />
             <Markets {...{ s, t, saved, toggle }} create={create} />
           </>
+        ) : current === 'traders' ? (
+          <People {...{ s, t, w }} address={version} />
         ) : current === 'portfolio' ? (
           <Portfolio {...{ s, t, w, login }} />
         ) : current === 'activity' ? (
@@ -392,13 +431,17 @@ function App() {
       )}
       {modal === 'create' && (
         <Dialog title="Create market" close={() => open(null)}>
-          <CreateForm review={review} draft={order?.type === 'create' ? order : null} />
+          <CreateForm w={w!} s={s} review={review} draft={order} />
         </Dialog>
       )}
       {modal === 'confirm' && order && (
         <Dialog title={actionTitle(order)} locked={!!busy} close={back}>
           <p className="reviewTitle">
-            {order.type === 'create' ? order.question : orderMarket?.question}
+            {order.type === 'create'
+              ? order.question
+              : order.type === 'interval'
+                ? order.asset + ' price round'
+                : orderMarket?.question}
           </p>
           <div className="stats">
             <Stat label="Wallet">{short(w!.address)} · Testnet</Stat>
@@ -409,9 +452,65 @@ function App() {
                 <Stat label="Refund deadline">{stamp(order.deadline)}</Stat>
               </>
             )}
+            {order.type === 'interval' && (
+              <>
+                <Stat label="Opens">{stamp(order.opens)}</Stat>
+                <Stat label="Closes">{stamp(order.opens + order.seconds)}</Stat>
+                <Stat label="Price feed">Reflector</Stat>
+              </>
+            )}
+            {order.type === 'create' && order.version === 3 && (
+              <>
+                {order.options?.map((opt, i) => (
+                  <Stat key={opt} label={'Outcome ' + (i + 1)}>
+                    {opt}
+                  </Stat>
+                ))}
+                <Stat label="Resolution source">{order.source}</Stat>
+                <Stat label="Rules">{order.rules}</Stat>
+                <Stat label="Adjudicator">{order.arbiter}</Stat>
+                <Stat label="Challenge window">{order.window! / 60} min</Stat>
+              </>
+            )}
+            {'text' in order && (
+              <Stat label={order.type === 'comment' ? 'Public comment' : 'Evidence'}>{order.text}</Stat>
+            )}
+            {'choice' in order && orderMarket && (
+              <Stat label="Outcome">{outcomeLabel(s, orderMarket, order.choice)}</Stat>
+            )}
+            {order.type === 'limit' && <Stat label="Escrow expires">{stamp(order.expires)}</Stat>}
+            {'num' in order && (
+              <>
+                <Stat label="Order">{'#' + order.num}</Stat>
+                {orderMarket?.orders
+                  ?.filter((o) => o.num === order.num)
+                  .map((o) => (
+                    <div key={o.num}>
+                      <Stat label="Owner">{o.user}</Stat>
+                      <Stat
+                        label={
+                          order.type === 'fill_order'
+                            ? o.yes
+                              ? 'Buy Yes'
+                              : 'Buy No'
+                            : 'Refund to owner'
+                        }
+                      >
+                        {fmt(o.amount, 7)} XLM
+                      </Stat>
+                      <Stat label="Minimum winning payout">{fmt(o.min, 7)} XLM</Stat>
+                    </div>
+                  ))}
+              </>
+            )}
+            {order.type === 'finalize' && orderMarket?.review && (
+              <Stat label="Final result">
+                {outcomeLabel(s, orderMarket, orderMarket.review.choice)}
+              </Stat>
+            )}
             {'amount' in order && order.type !== 'cashout' && (
               <Stat label={['take', 'reuse', 'switch'].includes(order.type) ? 'Release' : 'Amount'}>
-                {money(order.amount)}
+                {fmt(order.amount, 7)} XLM
               </Stat>
             )}
             {'maxCost' in order && order.maxCost != null && (
@@ -420,17 +519,22 @@ function App() {
             {order.type === 'reuse' && (
               <>
                 <Stat label="Destination">
-                  {s.markets.find((m) => m.version === 2 && m.id === order.destination)?.question}
+                  {
+                    s.markets.find((m) => m.version === order.version && m.id === order.destination)
+                      ?.question
+                  }
                 </Stat>
                 <Stat label={'Stake on ' + (order.yes ? 'Yes' : 'No')}>
                   {money(order.stake ?? order.amount)}
                 </Stat>
               </>
             )}
-            {order.type === 'cashout' && <Stat label="Sell">All prediction holdings</Stat>}
+            {order.type === 'cashout' && (
+              <Stat label="Sell">{(order.bps ?? 10000) / 100}% of prediction holdings</Stat>
+            )}
             {'min' in order && order.min != null && (
               <Stat label={order.type === 'cashout' ? 'Minimum cash' : 'Minimum winning payout'}>
-                {money(order.min)}
+                {fmt(order.min, 7)} XLM
               </Stat>
             )}
             {order.type === 'treasury' && (
@@ -478,12 +582,13 @@ function App() {
             className="primary full"
             onClick={() => {
               open(null)
-              if (order.type === 'create' && receipt.marketId)
-                location.hash = '#market/2/' + receipt.marketId
-              else if (order.type === 'reuse') location.hash = '#market/2/' + order.destination
+              if ((order.type === 'create' || order.type === 'interval') && receipt.marketId)
+                location.hash = '#market/' + order.version + '/' + receipt.marketId
+              else if (order.type === 'reuse')
+                location.hash = '#market/' + order.version + '/' + order.destination
             }}
           >
-            {order.type === 'create'
+            {order.type === 'create' || order.type === 'interval'
               ? 'Open market & seed'
               : order.type === 'reuse'
                 ? 'Open destination'

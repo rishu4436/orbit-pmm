@@ -1,0 +1,317 @@
+dialog:has(.createForm) {
+  width: min(600px, 94vw);
+  background: var(--panel);
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+}
+dialog:has(.createForm) .dialogTop {
+  margin-bottom: 18px;
+}
+.createForm {
+  --soft-panel: color-mix(in srgb, var(--panel) 94%, white);
+  --field: color-mix(in srgb, var(--bg) 70%, var(--panel));
+  --active: color-mix(in srgb, var(--green) 9%, var(--panel));
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 19px;
+  container-type: inline-size;
+}
+.createFields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+.createSwitch {
+  display: flex;
+  gap: 3px;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--field);
+}
+.createSwitch button {
+  min-width: 0;
+  flex: 1 1 0;
+  padding: 9px 5px;
+  color: var(--muted);
+  border-radius: 9px;
+  font-size: 13px;
+  line-height: 1.25;
+}
+.createSwitch button:hover {
+  color: #fff;
+}
+.createSwitch button[aria-pressed='true'] {
+  background: var(--soft-panel);
+  color: var(--green);
+}
+.createForm strong,
+.createFields label {
+  font-size: 13px;
+  font-weight: 550;
+  color: var(--soft);
+}
+.createFields label,
+.createOutcomes {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  min-width: 0;
+}
+.createFields label > span {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+}
+.createFields small {
+  font-size: 11px;
+  font-weight: 450;
+}
+.createFields small:not(.red) {
+  color: var(--muted);
+}
+.createFields :is(input, select, textarea) {
+  display: block;
+  width: 100%;
+  padding: 10px 11px;
+  font-size: 14px;
+  font-weight: 430;
+  min-height: 41px;
+  color: #fafafa;
+  background: var(--field);
+  border-color: var(--line);
+  border-radius: 9px;
+}
+.createFields :is(input, select, textarea):focus-visible {
+  outline: 0;
+  border-color: var(--green);
+  box-shadow: 0 0 0 3px var(--active);
+}
+.createFields input[type='datetime-local'] {
+  appearance: none;
+  height: 43px;
+  font-variant-numeric: tabular-nums;
+}
+.createFields textarea {
+  resize: vertical;
+  line-height: 1.5;
+}
+.createPair,
+.createQuestion {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.createQuestion {
+  grid-template-columns: minmax(0, 1fr) 158px;
+}
+.createSection {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin-top: 4px;
+  color: #fff;
+  font-weight: 560;
+  font-size: 15px;
+  letter-spacing: -0.02em;
+}
+.createSection:after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--line);
+}
+.createOutcomes button {
+  gap: 4px;
+  font-size: 12px;
+  color: var(--green);
+}
+.createOutcomes .createPair {
+  row-gap: 8px;
+}
+.createChoice {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.createChoice small,
+.createChoice button {
+  position: absolute;
+}
+.createChoice small {
+  left: 12px;
+  pointer-events: none;
+  font-variant-numeric: tabular-nums;
+}
+.createChoice button {
+  right: 4px;
+  width: 30px;
+  height: 30px;
+  color: var(--muted);
+}
+.createChoice button:hover {
+  color: var(--red);
+}
+.createChoice input {
+  padding-inline: 30px 32px;
+}
+.createSubmit {
+  padding-top: 4px;
+  display: grid;
+  gap: 10px;
+}
+.createSubmit [role='alert'] {
+  margin: 0;
+  font-size: 13px;
+}
+.createSubmit button {
+  height: 46px;
+}
+.createAsset,
+.createSlots button {
+  color: var(--soft);
+  min-width: 0;
+  padding: 13px 8px;
+  border: 1px solid var(--line);
+  background: var(--field);
+  border-radius: 11px;
+  font-size: 14px;
+}
+.createAsset:hover,
+.createSlots button:hover {
+  border-color: var(--muted);
+}
+.createAsset[aria-pressed='true'],
+.createSlots button[aria-pressed='true'] {
+  background: var(--active);
+  border-color: color-mix(in srgb, var(--green) 58%, var(--line));
+  color: var(--green);
+}
+.createOpenings .icon {
+  width: 30px;
+  height: 30px;
+}
+.createSlots {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: -7px;
+}
+.createSlots button {
+  flex-direction: column;
+  position: relative;
+  gap: 1px;
+}
+.createSlots button svg {
+  position: absolute;
+  right: 10px;
+  top: 10px;
+}
+.createSlots b {
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+}
+.createRoundInfo {
+  display: grid;
+  gap: 6px;
+  border-top: 1px solid var(--line);
+  padding-top: 17px;
+  margin-top: 3px;
+}
+.createRoundInfo span {
+  font-size: 12px;
+  color: var(--muted);
+}
+.createRoundInfo strong {
+  font-size: 14px;
+}
+@container (max-width:475px) {
+  .createDates,
+  .createQuestion {
+    grid-template-columns: 1fr;
+  }
+  .createSwitch button {
+    font-size: 12px;
+    padding: 9px 4px;
+    letter-spacing: -0.02em;
+  }
+  .createSlots button svg {
+    right: 4px;
+    top: 4px;
+    width: 11px;
+  }
+  .createSlots button b {
+    font-size: 16px;
+  }
+}
+@container (max-width:360px) {
+  .createOutcomes .createPair,
+  .createDates {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .createSwitch button {
+    font-size: 11px;
+    padding-inline: 1px;
+  }
+  .createFields label,
+  .createForm strong {
+    font-size: 12px;
+  }
+  .createFields :is(input, textarea, select) {
+    font-size: 13px;
+  }
+  .createFields select {
+    padding: 9px 5px;
+  }
+  .createAsset {
+    font-size: 12px;
+    gap: 4px;
+    padding: 10px 3px;
+  }
+  .createSlots {
+    gap: 7px;
+  }
+  .createOpenings .icon {
+    width: 26px;
+  }
+  .createPair {
+    gap: 9px;
+  }
+  .createPair label {
+    align-content: end;
+  }
+}
+.createOpenings > div {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+.createOpenings {
+  column-gap: 6px;
+}
+.createDates label {
+  align-content: end;
+}
+.createFields input[pattern] {
+  font-size: 13px;
+  letter-spacing: -0.015em;
+}
+.createFields .createOpenings input {
+  width: 130px;
+  min-height: 34px;
+  font-size: 12px;
+  padding: 7px;
+}
+@container (max-width:425px) {
+  .createOpenings {
+    flex-wrap: wrap;
+  }
+  .createOpenings > div {
+    width: 100%;
+  }
+  .createOpenings input {
+    margin-right: auto;
+  }
+}

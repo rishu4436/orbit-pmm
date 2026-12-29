@@ -1,10 +1,38 @@
+export type Version = 1 | 2 | 3
+export type Review = {
+  first: number
+  count: number
+  source: string
+  rules: string
+  arbiter: string
+  window: number
+  choice: number
+  evidence: string
+  until: number
+  challenger?: string
+  objection: string
+  ruling: string
+}
+export type Limit = {
+  num: number
+  user: string
+  yes: boolean
+  amount: number
+  min: number
+  expires: number
+  status: number
+}
 // Frontend adapter. All values decimal XLM, all times Unix seconds. Full precision for signing stays in the adapter.
 export type Asset = 'BTC' | 'ETH' | 'XLM' | 'SOL' | 'OTHER'
 export type WalletMode = 'temporary' | 'freighter' | 'passkey'
 export type Wallet = { address: string; mode: WalletMode }
 export type Market = {
   id: number
-  version: 1 | 2
+  version: Version
+  invalid?: boolean
+  review?: Review
+  vaultTotal?: number
+  orders?: Limit[]
   question: string
   asset: Asset
   opens: number
@@ -28,12 +56,14 @@ export type Market = {
 }
 export type Position = {
   id: number
-  version: 1 | 2
+  version: Version
   yes: number
   no: number
   deposited: number
   seeded: number
   claimed: boolean
+  yesUnits?: string
+  noUnits?: string
   initialYes?: number
   initialNo?: number
   available?: number
@@ -43,7 +73,7 @@ export type Position = {
 }
 export type Activity = {
   id: number
-  version: 1 | 2
+  version: Version
   hash: string
   time: number
   address: string
@@ -52,6 +82,11 @@ export type Activity = {
   yes?: boolean
   face?: number
   yesPct?: number
+  text?: string
+  num?: number
+  choice?: number
+  bps?: number
+  eventId?: string
 }
 export type Snapshot = {
   markets: Market[]
@@ -59,14 +94,21 @@ export type Snapshot = {
   activity: Activity[]
   balance?: number
   ledger: number
+  contracts?: Partial<Record<Version, string>>
   contract: string
   source: 'live' | 'snapshot'
 }
-type Base = { id: number; version: 1 | 2 }
+type Base = { id: number; version: Version }
 export type Action = Base &
   (
     | { type: 'buy'; amount: number; yes: boolean; min: number }
-    | { type: 'seed' | 'vault' | 'take' | 'cashout'; amount: number; maxCost?: number; min?: number }
+    | {
+        type: 'seed' | 'vault' | 'take' | 'cashout'
+        amount: number
+        maxCost?: number
+        min?: number
+        bps?: number
+      }
     | {
         type: 'reuse'
         amount: number
@@ -80,7 +122,24 @@ export type Action = Base &
     | { type: 'claim' | 'settle' | 'execute' | 'collect' | 'start' }
     | { type: 'resolve'; yes: boolean }
     | { type: 'treasury'; amount: number; yes: boolean; recipient: string }
-    | { type: 'create'; question: string; opens: number; closes: number; deadline: number }
+    | { type: 'interval'; asset: 'BTC' | 'XLM'; seconds: number; opens: number }
+    | { type: 'propose' | 'adjudicate'; choice: number; text: string }
+    | { type: 'dispute' | 'comment'; text: string }
+    | { type: 'finalize' }
+    | { type: 'limit'; amount: number; min: number; expires: number; yes: boolean }
+    | { type: 'fill_order' | 'cancel_order'; num: number }
+    | {
+        type: 'create'
+        options?: string[]
+        rules?: string
+        source?: string
+        arbiter?: string
+        window?: number
+        question: string
+        opens: number
+        closes: number
+        deadline: number
+      }
   )
 export type Quote = {
   payout: number

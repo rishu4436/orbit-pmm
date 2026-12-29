@@ -1,6 +1,8 @@
 //! Orbit PMM. Each side is a pool of conditional claims. Issuance rounds
 //! down and retirement rounds up, protecting *other* holders' payout floors.
 #![no_std]
+mod advanced;
+pub use advanced::{Comment, Order, OrderEvent, Review, ReviewEvent};
 use core::cmp::min;
 use soroban_sdk::{
     contract, contractclient, contracterror, contractevent, contractimpl, contracttype,
@@ -90,6 +92,11 @@ enum Key {
     Vault(u32),
     Action(u32, Address),
     Round(Symbol, u64),
+    Interval(Symbol, u64, u64),
+    Group(u32),
+    Review(u32),
+    Orders(u32),
+    Order(u32, u32),
 }
 
 #[contractevent(topics=["activity"])]
@@ -133,6 +140,10 @@ pub enum Error {
     StalePrice = 21,
     AlreadyCreated = 22,
     InvalidAddress = 23,
+    InvalidChoice = 24,
+    InvalidText = 25,
+    OrderClosed = 26,
+    ReviewClosed = 27,
 }
 
 #[contracttype]
@@ -262,6 +273,7 @@ fn payout(e: &Env, m: &Market, p: &Holding) -> Result<i128, Error> {
     match m.result {
         1 => Ok(pos.if_yes),
         2 => Ok(pos.if_no),
+        3 => Ok(p.deposited + p.seeded),
         _ if e.ledger().timestamp() >= m.deadline => Ok(p.deposited + p.seeded),
         _ => Err(Error::NotFinal),
     }
@@ -495,42 +507,18 @@ impl Orbit {
         )
     }
     pub fn create_round(env: Env, asset: Symbol, opens: u64) -> Result<u32, Error> {
-        if opens % 900 != 0 || opens > env.ledger().timestamp() + 90 * 86400 {
-            return Err(Error::InvalidSchedule);
-        }
-        let q = if asset == symbol_short!("XLM") {
-            "Will XLM finish at or above its opening price?"
-        } else if asset == symbol_short!("BTC") {
-            "Will BTC finish at or above its opening price?"
-        } else {
-            return Err(Error::InvalidAsset);
-        };
-        let key = Key::Round(asset.clone(), opens);
-        if env.storage().persistent().has(&key) {
-            return Err(Error::AlreadyCreated);
-        }
-        let id = add_market(
-            &env,
-            config(&env).1,
-            String::from_str(&env, q),
-            asset,
-            opens,
-            opens + 900,
-            opens + 2700,
-        )?;
-        env.storage().persistent().set(&key, &id);
-        Ok(id)
+        Self::create_interval(env, asset, opens, 900)
     }
     pub fn round_id(env: Env, asset: Symbol, opens: u64) -> u32 {
-        env.storage()
-            .persistent()
-            .get(&Key::Round(asset, opens))
-            .unwrap_or(0)
+        Self::interval_id(env, asset, opens, 900)
     }
     pub fn start_round(env: Env, id: u32) -> Result<i128, Error> {
         let mut m = market(&env, id)?;
         if m.open_price != 0 {
             return Err(Error::AlreadyCreated);
+        }
+        if env.ledger().timestamp() >= m.closes {
+            return Err(Error::StalePrice);
         }
         m.open_price = read_price(&env, &m, m.opens)?;
         save(&env, id, &m)?;
@@ -568,7 +556,12 @@ impl Orbit {
     pub fn resolve(env: Env, id: u32, yes: bool) -> Result<(), Error> {
         let mut m = market(&env, id)?;
         let now = env.ledger().timestamp();
-        if !manual(&m) || now < m.closes || now >= m.deadline || m.result != 0 {
+        if !manual(&m)
+            || now < m.closes
+            || now >= m.deadline
+            || m.result != 0
+            || env.storage().persistent().has(&Key::Group(id))
+        {
             return Err(Error::NotResolvable);
         }
         m.resolver.require_auth();
@@ -770,42 +763,10 @@ impl Orbit {
         Ok(())
     }
     pub fn cash_quote(env: Env, id: u32, user: Address) -> Result<i128, Error> {
-        let m = market(&env, id)?;
-        if trading(&env, &m).is_err() {
-            return Ok(0);
-        }
-        Ok(bid(&m, &get(&env, &account(id, &user))))
+        Self::partial_quote(env, id, user, 10_000)
     }
     pub fn cashout(env: Env, id: u32, user: Address, minimum: i128) -> Result<i128, Error> {
-        user.require_auth();
-        let mut m = market(&env, id)?;
-        trading(&env, &m)?;
-        let key = account(id, &user);
-        let mut p = get(&env, &key);
-        let price = bid(&m, &p);
-        if price == 0 {
-            return Err(Error::NoBid);
-        }
-        if price < minimum {
-            return Err(Error::Slippage);
-        }
-        let vk = Key::Vault(id);
-        let mut v = get(&env, &vk);
-        v.y += p.y;
-        v.n += p.n;
-        v.deposited += p.deposited;
-        p.deposited = 0;
-        p.y = 0;
-        p.n = 0;
-        p.initial_yes = 0;
-        p.initial_no = 0;
-        m.vault -= price;
-        put(&env, &key, &p);
-        put(&env, &vk, &v);
-        save(&env, id, &m)?;
-        pay(&env, &m, &user, price, false)?;
-        activity(&env, id, &user, symbol_short!("cashout"), false, price, 0);
-        Ok(price)
+        Self::sell_part(env, id, user, 10_000, minimum)
     }
     pub fn collect(env: Env, id: u32, user: Address) -> Result<i128, Error> {
         let mut m = market(&env, id)?;
@@ -882,7 +843,7 @@ impl Orbit {
         if m.result == 0 && env.ledger().timestamp() < m.deadline {
             return Err(Error::NotFinal);
         }
-        let target = if m.result != 0 && (m.result == 1) == a.yes {
+        let target = if m.result == (if a.yes { 1 } else { 2 }) {
             &a.recipient
         } else {
             &user

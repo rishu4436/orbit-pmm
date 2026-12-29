@@ -1,0 +1,19 @@
+{
+  "network": "Stellar Testnet",
+  "account": "GCZITZ675TCDL72YXGYHACKPMAMTI743VHAL6BP2MKANXEPL6WI24SCR",
+  "token": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+  "oracle": "CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63",
+  "wasmHash": "5a2a78287f1c05380d72ba240be6c1dc650eba9d5e515a7e24e2c9ef05e95c0e",
+  "receipts": {
+    "wasm": {
+      "hash": "a1e43f568d84edb098ceaefd354a74604046631428101da61da5d8dd50e413d1",
+      "ledger": 6508348,
+      "value": "5a2a78287f1c05380d72ba240be6c1dc650eba9d5e515a7e24e2c9ef05e95c0e"
+    },
+    "deploy": {
+      "hash": "72dbfa2918b1eb0e7cceda39cb08953293b8f18c94ad770b26afb8568e536c5a",
+      "ledger": 6508349,
+      "value": "CDS3MN7LZ7K2FVOJPZJNV7YWRMGP4ELTGVJSA7OPHN2FICSSGSN36WBV"
+    }
+  }
+}

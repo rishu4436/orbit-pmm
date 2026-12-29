@@ -1,6 +1,6 @@
 # Stellar Testnet adapter
 
-Orbit reads both Testnet deployments. The five original markets use v1. They remain available through the Pilot filter and support buying and claiming. Orbit v2 has its own market IDs, accounts, receipts and liquidity. The app keys markets by both contract version and ID. Every new market created in the app uses v2.
+Orbit reads all three Testnet deployments. The five original markets use v1. They remain available through the Pilot filter and support buying and claiming. Orbit v2 has its own market IDs, accounts, receipts and liquidity. The app keys markets by both contract version and ID. New markets created in the app use [v3](v3.json). See the [operator guide](../contract/README.md) for independent v3 setup, TTL extension and future resolutions. The v2 pilot instructions below refer to the original [v2 release](https://github.com/rishu4436/orbit-pmm/tree/5d2b202da6db23dde326c821325b0bf2add1ea94).
 
 ## Verify the deployment
 
@@ -21,9 +21,9 @@ Passkeys require HTTPS or localhost and an authenticator that supports the WebAu
 
 Freighter must be on Stellar Testnet. Signed transactions are checked against the prepared transaction before broadcast.
 
-## Reset the demo
+## Reset a legacy v2 demo
 
-After a Testnet reset, build the Rust module following [the contract guide](../contract/README.md). To provision a new pilot, run `NEW_PILOT=1 node --use-env-proxy --import tsx chain/deploy.ts ../my-orbit-test-wallets`. This writes replacement deployment and pilot receipt files, so use a fresh checkout to preserve the original evidence. The test wallet directory must be outside the website root. Use a new directory for each new deployment. The first test wallet resolves these five manual markets. Local keys stay outside the repository.
+For v2, use a separate checkout at the v2 release above and follow the contract guide at that revision. To provision a new pilot, run `NEW_PILOT=1 node --use-env-proxy --import tsx chain/deploy.ts ../my-orbit-test-wallets`. This writes replacement deployment and pilot receipt files, so use a fresh checkout to preserve the original evidence. The test wallet directory must be outside the website root. Use a new directory for each new deployment. The first test wallet resolves these five manual markets. Local keys stay outside the repository.
 
 The script uploads and verifies the module, funds paired liquidity and exit vaults, then places demo trades. To resume an interrupted pilot, run the same command without `NEW_PILOT=1` using the same directory. Rerun the QA script, start the keeper and refresh the snapshot. If the original v1 deployment has expired from Testnet, the adapter skips the unavailable pilot.
 

@@ -1,7 +1,7 @@
 {
   "name": "orbit-pmm",
   "private": true,
-  "version": "2.0.0",
+  "version": "3.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite --host 0.0.0.0 --port 3000",
@@ -11,11 +11,12 @@
     "rounds": "node --use-env-proxy --import tsx rounds/keeper.ts --watch",
     "rounds:check": "node --use-env-proxy --import tsx rounds/keeper.ts --check",
     "escrow": "node --use-env-proxy --import tsx rounds/escrow.ts --watch",
-    "verify": "node --use-env-proxy --import tsx chain/verify.ts && node --use-env-proxy --import tsx rounds/verify.ts",
+    "verify": "node --use-env-proxy --import tsx chain/verify.ts && node --use-env-proxy --import tsx rounds/verify.ts && npm run verify:v3",
     "snapshot": "node --use-env-proxy --import tsx chain/archive.ts",
     "test:ui": "node tests/ui.mjs",
     "worker": "node --use-env-proxy --import tsx rounds/service.ts",
-    "worker:bundle": "node rounds/bundle.mjs"
+    "worker:bundle": "node rounds/bundle.mjs",
+    "verify:v3": "node --use-env-proxy --import tsx chain/deploy-v3.ts --verify && node --use-env-proxy --import tsx chain/demo-v3.ts --verify"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^6.0.1",

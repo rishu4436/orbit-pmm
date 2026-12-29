@@ -1,6 +1,6 @@
-# Orbit PMM
+# Orbit PMM v3
 
-**[Open the live dApp](https://orbitpmm.vercel.app/) · [Watch the 85-second walkthrough](https://orbitpmm.vercel.app/demo.mp4) · [Trace the featured payout](https://orbitpmm.vercel.app/#market/2/2/receipt/GABMTH3IQK4XKMJCFXHCIKW7JOCB67LLW5RKZSPK63G72HL63RTOIGN6)**
+**[Open the live dApp](https://orbitpmm.vercel.app/) · [Watch the v2 walkthrough](https://orbitpmm.vercel.app/demo.mp4) · [Trace the featured payout](https://orbitpmm.vercel.app/#market/2/2/receipt/GABMTH3IQK4XKMJCFXHCIKW7JOCB67LLW5RKZSPK63G72HL63RTOIGN6)**
 
 Orbit is a Stellar Testnet prediction market. Choose Yes or No, see the minimum payout for a correct prediction, and track the credits from later trades. A later buyer on your side cannot dilute that minimum. A voluntary release, switch or sale changes what you hold.
 
@@ -8,44 +8,69 @@ Orbit is a Stellar Testnet prediction market. Choose Yes or No, see the minimum 
 
 ![Orbit markets](docs/markets.webp)
 
+## Verify v3 without a wallet
+
+1. Open the [live app](https://orbitpmm.vercel.app/). Choose **Compare pools** and select each of the three recorded trades. The mint line comes from actual Orbit payouts on Stellar Testnet. The dashed line models a fee-free pari-mutuel pool with the same purchases and an even split of initial liquidity. Either method can pay more depending on the trades.
+2. Open **How it works** for a seven-step replay of a v3 market. Each step links to a Testnet transaction. The embedded video covers the earlier v2 interface.
+3. Inspect the [settled market](https://orbitpmm.vercel.app/#market/3/8). A trader [filled a 20 XLM order](https://stellar.expert/explorer/testnet/tx/be546362f6efb394fa2b6e0a79854763cd8541830953b580d6b6c2ea6a72b389) and [sold 25% for 4.5 XLM](https://stellar.expert/explorer/testnet/tx/75055f099a8c507da4670c55e4c69ccb931f46b50be87e3430cc000e42c52ce5). Another wallet [challenged the proposed result](https://stellar.expert/explorer/testnet/tx/0eb0b0d29a19896dce29853b8a81a003048a2a712bb4b383b4be6674c0f12caa). The [ruling](https://stellar.expert/explorer/testnet/tx/f1510523ed8df4ae43ec0ea5c3215ff310f6b0ac0f102982b31fc2f3615416aa) distinguished the contract upload from its creation. The trader [claimed 26.9747898 XLM](https://stellar.expert/explorer/testnet/tx/7d2b8523f26be2d02e474688f3e3437643a539128c3af8d01a8294fb7b545121). A separate pledge [released 3 XLM](https://stellar.expert/explorer/testnet/tx/172aa90be8cde702b9472ae9bcc2bea6ed3833ac1b74ee3681e6fef462bfe65e) to its recipient.
+4. Compare the [trader’s receipt](https://orbitpmm.vercel.app/#market/3/8/receipt/GDBCYQMYHSJTXM654IXHBGWB363S74WVQNWSUKDIK426ZMSC7AGNX6QK) with the [public profile](https://orbitpmm.vercel.app/#traders/GDBCYQMYHSJTXM654IXHBGWB363S74WVQNWSUKDIK426ZMSC7AGNX6QK). The prediction earned 4.5 + 26.9747898 − 20 = **11.4747898 test XLM** before fees. Pledge transfers, liquidity and vault funding are excluded.
+5. Explore the [linked Best Picture markets](https://orbitpmm.vercel.app/#market/3/4), [limit orders](https://orbitpmm.vercel.app/#market/3/1/orders) and [leaderboard](https://orbitpmm.vercel.app/#traders). The app reads recorded events on first load, then refreshes from the network.
+
+The public [Soroban v3](https://stellar.expert/explorer/testnet/contract/CDS3MN7LZ7K2FVOJPZJNV7YWRMGP4ELTGVJSA7OPHN2FICSSGSN36WBV) address is `CDS3MN7LZ7K2FVOJPZJNV7YWRMGP4ELTGVJSA7OPHN2FICSSGSN36WBV`. [Deployment](chain/v3-receipts.json) · [Market transactions](chain/demo-v3.json) · [Browser order and cancellation](tests/v3-browser-receipts.json) · [Contract methods](CONTRACT.md)
+
 ## See the payout change
 
 A 20 XLM No purchase in the walkthrough earned a conditional payout of 37.5497458 XLM. A different wallet bought 40 XLM of Yes, raising the first payout to 37.7466480. A 100 XLM purchase on the same side left that payout unchanged. Each row of the [receipt](https://orbitpmm.vercel.app/#market/2/2/receipt/GABMTH3IQK4XKMJCFXHCIKW7JOCB67LLW5RKZSPK63G72HL63RTOIGN6) links to the corresponding Stellar transaction.
 
-The app runs on Vercel. A private Railway service operates the two automated jobs. Ordinary visitors can explore the app and receipts without signing in. The [submission summary](SUBMISSION.md) links to the contract and test evidence.
+The app runs on Vercel. The separately hosted background jobs are paused. Ordinary visitors can explore the app and receipts without signing in. The [submission summary](SUBMISSION.md) links to the contract and test evidence.
 
-## Run locally
+## What runs today
 
-With Node 24.5 or newer, run these commands in this folder.
+Orbit is a Stellar Testnet pilot with test XLM, demonstration wallets and real contract executions. The application is for prediction traders, market creators and liquidity providers. It has no mainnet or real-money mode.
+
+- **Trading.** Quotes, minimum payouts, Take Back, reinvestment and switching remain available on compatible markets. V3 supports partial and full vault sales subject to liquidity. An escrowed limit order specifies a minimum winning payout for a fixed stake. Anyone can submit a qualifying fill. The owner can cancel early and anyone can return an expired stake to its owner. There is no continuously running order matcher.
+- **Resolution.** Reviewed questions store a source, rules, resolver, separate arbiter and challenge window. Any eligible account can object. An arbiter can rule on a dispute, or anyone can finalize an unchallenged proposal after the window. An invalid result or missed deadline enables refunds. The sample markets use separate role keys controlled by the same demo operator. Future events need manual review.
+- **Linked outcomes.** A group uses two to six separately funded binary markets. One decision selects a single Yes winner across the group or voids all legs. Odds from different pools can add up to more or less than 100%.
+- **Discovery.** Trending ranks 24-hour filled volume with double weight for the latest hour. Public profiles, rankings and realized returns use reconciled v2 and v3 records. Accuracy excludes hedged and void positions. The browser saves follows, bookmarks and alert rules locally. Alerts check updated Yes odds and settlement status while the app is running. Optional notifications depend on browser permissions and background refresh. Public comments on v3 are Stellar contract events.
+- **Automation.** The hosted round and treasury workers are paused. Manual trading, order fills, claims, escrow release and the recorded walkthrough remain available. BTC and XLM rounds support 5 minutes, 15 minutes, 1 hour and 1 day. When hosted jobs are off, a participant must submit price observations within each five-minute window. A missed window makes the remaining deposits refundable 30 minutes after close. [Worker commands](rounds/README.md)
+- **History.** The browser uses the public archive and Stellar RPC retention. A network reset can remove on-chain data. Missing trade history can prevent a receipt or ranking from reconciling. The launch snapshot includes seeded demonstration trades.
+
+## How to run
+
+Use Node.js 24.5 or newer and npm. No environment variables, private keys or worker process are required to browse or launch the website.
+
+Run these commands from a terminal.
 
 ```sh
+git clone https://github.com/rishu4436/orbit-pmm.git
+cd orbit-pmm
 npm ci
 npm run dev
 ```
 
-Open [localhost on port 3000](http://localhost:3000). The app reads both deployed contracts and uses native test XLM. The initial snapshot contains pilot transactions from demo wallets. It loads before the live ledger reads finish. The footer displays sync status. The numbers on market cards represent indicative pool odds. An executable quote depends on order size.
+Open [localhost on port 3000](http://localhost:3000). The app reads all three deployed contracts and uses native test XLM. The initial snapshot contains pilot transactions from demo wallets. It loads before the live ledger reads finish. The footer displays sync status. The numbers on market cards represent indicative pool odds. An executable quote depends on order size.
 
 ## Try the app
 
 1. Choose **Connect wallet → Temporary wallet** to get a new tab-scoped account funded through Friendbot. Freighter on Testnet and device passkeys with WebAuthn PRF are also supported.
-2. Select a v2 market. Review your prediction, the winning amount and the signed minimum. After confirmation, open **Your payout → Payout receipt**. Each change links to a Stellar transaction. The replay checks totals against the ledger. It leaves out LP ownership and does not publish a breakdown when history is incomplete.
+2. Select an open v3 market. Review your prediction, the winning amount and the signed minimum. After confirmation, open **Your payout → Payout receipt**. Each change links to a Stellar transaction. The replay checks totals against the ledger. It leaves out LP ownership and does not publish a breakdown when history is incomplete.
 3. Take Back is available for amounts covered by the position after any internal hedge. To try it directly, buy both outcomes in the same market and release a small portion of the matched claims. The preview shows both residual payouts and the remaining timeout refund.
-4. **Reinvest** routes some or all of a release into another open v2 market. The difference goes back to your wallet. **Switch sides** invests the released amount in a chosen side of the current market. Both steps succeed or the transaction reverts.
-5. **Cash out** sells all prediction holdings to the exit vault at its bid. A sale requires enough vault liquidity. Choose **Fund exit vault** before its first purchase to underwrite sales. Vault proceeds depend on the positions it buys.
+4. **Reinvest** routes some or all of a release into another open market on the same deployment. The difference goes back to your wallet. **Switch sides** invests the released amount in a chosen side of the current market. Both steps succeed or the transaction reverts.
+5. **Cash out** sells a selected fraction on v3 or all holdings on v2 to the exit vault at its bid. A sale requires enough vault liquidity. Choose **Fund exit vault** before its first purchase to underwrite sales. Vault proceeds depend on the positions it buys.
 6. **Treasury pledge** escrows a payment to a Stellar account for a selected outcome. If the opposite result wins or the market times out, the funds return to the funder when executed.
-7. Under **Create market**, enter a binary question and allow time for liquidity deposits before opening. Your wallet resolves the result after trading closes. A missed resolution deadline enables refunds. A share link can preselect either outcome for a friend.
-8. The **15 min** tab shows current and upcoming XLM and BTC rounds. Switch the chart between pool odds and the past hour of Reflector prices. Preview a possible credit under **How could my payout grow?** The slider models a single subsequent opposing trade at the displayed quote.
+7. Under **Create market**, choose Yes / No, Multi-outcome or Price round. For a reviewed market, add the evidence source, decision rules, arbiter account and challenge window. Allow time to seed each leg before trading opens. A share link can preselect either outcome for a friend.
+8. The **Rounds** tab filters current and historical XLM and BTC markets by duration. Switch the chart between pool odds and the past hour of Reflector prices. Preview a possible credit under **How could my payout grow?** The slider models a single subsequent opposing trade at the displayed quote.
 9. **Portfolio** lists claimable positions first. Select the amount and review the payout on the market page. Follow the settlement link to the transaction or open the payout receipt for the trade history.
 
 The original five v1 markets are under **Filter → Pilot**. Their balances and instructions remain separate. New contracts use independent liquidity pools.
 
-[Market screen](docs/market.webp) · [Mobile layout](docs/mobile.webp) · [Payout receipt](docs/receipt.webp)
+[Market screen](docs/market.webp) · [Mobile layout](docs/mobile.webp) · [Payout receipt](docs/receipt.webp) · [Reviewed result](docs/review.webp)
 
 ## Automated rounds
 
-The published pilot runs both jobs independently of the website. To operate your own deployment, use `PORT=3100 npm run worker` to run both jobs, or use separate terminals for `npm run rounds` and `npm run escrow`. Each worker uses its own Friendbot-funded account. The website works independently of these background processes. The workers need to run for automatic submissions. Eligible users can also trigger the contract actions through the interface.
+The website runs independently of the optional background jobs. To operate your own deployment, use `ORBIT_WORKER_VERSION=3 ORBIT_ROUND_SECONDS=900 PORT=3100 npm run worker` for v3 rounds and escrow, or follow the [separate process instructions](rounds/README.md). The default worker targets the v2 pilot. Each worker uses its own Friendbot-funded account. Workers must stay running to submit transactions automatically. Eligible users can also trigger the contract actions through the interface.
 
-The deployed v2 contract reads Reflector prices, accepts only the exact expected timestamps, and resolves a tie as Yes. It allows a five-minute window for each observation. Missing data leaves the pool refundable at its deadline. [Round scheduling and verification](rounds/README.md)
+The deployed v2 and v3 price markets read Reflector prices, accept only the exact expected timestamps and resolve a tie as Yes. Each allows a five-minute window for each observation. Missing data leaves the pool refundable at its deadline. [Round scheduling and verification](rounds/README.md)
 
 ## Architecture
 
@@ -55,6 +80,9 @@ flowchart LR
   Wallet -->|signed transaction| RPC[Stellar Testnet RPC]
   Web -->|state and event replay| RPC
   RPC --> V1[Original pilot]
+  RPC --> V3[Orbit v3 reviewed markets and orders]
+  V3 --> Token
+  V3 --> Prices
   RPC --> V2[Orbit v2]
   V2 --> Token[Native XLM asset contract]
   V2 --> Prices[Reflector oracle]
@@ -67,7 +95,7 @@ flowchart LR
 - `npm test` runs the frontend math, receipt replay, market lifecycle and scheduling tests.
 - `npm run build` type checks the frontend and scripts and generates a static production build in `dist/`. Use `npm run preview` to serve it.
 - `npm run test:ui` runs the browser suite against a running instance on port 3000. Set `ORBIT_URL` and `CHROME_PATH` to use a different URL or Chromium binary. Playwright's bundled Chromium works after `npx playwright install chromium`.
-- `npm run verify` compares the deployed modules with the recorded digest and checks Testnet transaction receipts, settlement, refunds and oracle observations while RPC records are retained.
+- `npm run verify` compares the deployed modules with the recorded digest and checks Testnet transaction receipts, settlement, refunds and oracle observations while RPC records are retained. Use `npm run verify:v3` for the v3 module, markets and test wallet transactions only. Both checks are read-only.
 - `npm run snapshot` updates the public market and receipt archive. [Rebuild and test the Rust module](contract/README.md) and [reseed an independent pilot](chain/README.md) after a network reset.
 - See [the contract API](CONTRACT.md), [browser transactions](tests/browser-receipts.json) and [walkthrough transactions](chain/walkthrough.json).
 

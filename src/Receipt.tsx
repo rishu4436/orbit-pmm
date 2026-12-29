@@ -45,7 +45,9 @@ export function PayoutReceipt({
             {amount(['take_back']) > 0 && (
               <Stat label="Recovered incl. reuse">{money(amount(['take_back']))}</Stat>
             )}
-            {amount(['cashout']) > 0 && <Stat label="Vault sale">{money(amount(['cashout']))}</Stat>}
+            {amount(['cashout', 'partial']) > 0 && (
+              <Stat label="Vault sale">{money(amount(['cashout', 'partial']))}</Stat>
+            )}
             <Stat label="Yes payout">
               <span className="green">{money(proof.yes)}</span>
             </Stat>

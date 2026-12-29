@@ -1,5 +1,10 @@
+import { Orders } from './Orders'
+import { ReviewPanel } from './Review'
+import { Bell } from 'lucide-react'
 import { growthPreview } from './replay'
-import { useState, useEffect } from 'react'
+import { useState, useMemo, useEffect, useRef } from 'react'
+import { DepthChart, LiquidityDepth, Simulation } from './Depth'
+import type { Draft } from './depth.ts'
 import {
   ArrowLeft,
   ArrowRight,
@@ -19,22 +24,23 @@ import {
   fmt,
   key,
   money,
-  now,
   phase,
   price,
   route,
-  series,
+  roundLabel,
   short,
   stamp,
   timeLeft,
   v1,
   validAmount,
 } from './util'
-import { Chart, CopyButton, Dialog, LinkOut, Spinner, Stat, Token } from './visual'
+import { CopyButton, Dialog, LinkOut, Spinner, Stat } from './visual'
 import { ActivityList, Proof } from './History'
 import { PayoutReceipt, receiptLink } from './Receipt'
-import { Book } from './Markets'
+import { title, category } from './discovery'
+import { Book, SymbolMark } from './Markets'
 import deployment from '../chain/deployment.json'
+import v3 from '../chain/v3.json'
 
 type Props = {
   m: Market
@@ -44,7 +50,7 @@ type Props = {
   review: (a: Action) => void
   login: () => void
 }
-type FormProps = Props & { p?: Position; side?: string }
+type FormProps = Props & { p?: Position; side?: string; preset?: Draft; onDraft: (next: Draft) => void }
 type Mode = 'buy' | 'take' | 'switch' | 'reuse' | 'cashout' | 'seed' | 'vault' | 'treasury'
 const labels: Record<Mode, string> = {
   buy: 'Predict',
@@ -55,93 +61,6 @@ const labels: Record<Mode, string> = {
   seed: 'Provide liquidity',
   vault: 'Fund exit vault',
   treasury: 'Treasury pledge',
-}
-const localDate = (t: number) => {
-  const d = new Date(t * 1000)
-  return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16)
-}
-export function CreateForm({
-  review,
-  draft,
-}: {
-  review: Props['review']
-  draft: Extract<Action, { type: 'create' }> | null
-}) {
-  const [question, set] = useState(draft?.question || ''),
-    [open, opens] = useState(localDate(draft?.opens || now() + 600)),
-    [end, closes] = useState(localDate(draft?.closes || now() + 86400)),
-    [hours, setH] = useState(draft ? (draft.deadline - draft.closes) / 3600 : 24)
-  const start = new Date(open).getTime() / 1000,
-    stop = new Date(end).getTime() / 1000
-  const valid = new TextEncoder().encode(question.trim()).length <= 180
-  return (
-    <form
-      onSubmit={(e) => {
-        e.preventDefault()
-        review({
-          id: 0,
-          version: 2,
-          type: 'create',
-          question: question.trim(),
-          opens: start,
-          closes: stop,
-          deadline: stop + hours * 3600,
-        })
-      }}
-    >
-      <label className="field">
-        Yes or No question
-        <textarea
-          rows={3}
-          required
-          maxLength={180}
-          value={question}
-          onChange={(e) => set(e.target.value)}
-          placeholder="Will XLM close above $0.20 on January 31?"
-        />
-      </label>
-      {!valid && <p role="alert">Shorten the question to 180 bytes or less.</p>}
-      <label className="field">
-        Trading opens · local time
-        <input
-          type="datetime-local"
-          required
-          value={open}
-          min={localDate(now() + 60)}
-          onChange={(e) => opens(e.target.value)}
-        />
-      </label>
-      <label className="field">
-        Trading closes
-        <input
-          type="datetime-local"
-          required
-          min={Number.isFinite(start) ? localDate(start + 60) : undefined}
-          value={end}
-          onChange={(e) => closes(e.target.value)}
-        />
-      </label>
-      <label className="field">
-        Time to resolve
-        <select value={hours} onChange={(e) => setH(+e.target.value)}>
-          {[1, 6, 24, 72].map((h) => (
-            <option key={h} value={h}>
-              {h} {h === 1 ? 'hour' : 'hours'}
-            </option>
-          ))}
-        </select>
-      </label>
-      <p className="muted">
-        Seed the pool before it opens. Your wallet resolves the result after closing.
-      </p>
-      <button
-        className="primary full"
-        disabled={!valid || !question.trim() || !(stop > start && start > now())}
-      >
-        Review market <ArrowRight size={17} />
-      </button>
-    </form>
-  )
 }
 function Sides({ yes, set, m }: { yes: boolean; set: (v: boolean) => void; m?: Market }) {
   return (
@@ -210,7 +129,7 @@ function Amount({
   )
 }
 const guard = (n: number) => Math.max(1, Math.floor(n * 1e7 * 0.995)) / 1e7
-function Ticket({ w, m, p, s, t, side, review, login }: FormProps) {
+function Ticket({ w, m, p, s, t, side, review, login, preset, onDraft }: FormProps) {
   const status = phase(m, t),
     before = status === 'Seeding',
     live = status === 'Open',
@@ -222,10 +141,11 @@ function Ticket({ w, m, p, s, t, side, review, login }: FormProps) {
     [to, dest] = useState(0),
     [recipient, address] = useState('')
   const [data, receive] = useState<{ id: string; q?: Quote; error?: string }>()
-  const advanced = m.version === 2
+  const [bps, setBps] = useState(10000)
+  const advanced = m.version >= 2
   const holding = !!p && !p.claimed && (p.deposited > 0 || (!p.seeded && p.yes + p.no > 0))
   const destinations = s.markets.filter(
-    (other) => other.version === 2 && phase(other, t) === 'Open' && other.id !== m.id,
+    (other) => other.version === m.version && phase(other, t) === 'Open' && other.id !== m.id,
   )
   const destination = destinations.find((x) => x.id === to) || destinations[0]
   const modes: Mode[] = []
@@ -246,6 +166,16 @@ function Ticket({ w, m, p, s, t, side, review, login }: FormProps) {
   const releasing = ['take', 'switch', 'reuse'].includes(kind)
   const value = +amount,
     place = stake ? +stake : value
+  useEffect(() => {
+    if (kind === 'buy') onDraft({ yes, amount: value })
+  }, [kind, yes, value, onDraft])
+  useEffect(() => {
+    if (!preset) return
+    choose('buy')
+    set(preset.yes)
+    input(String(preset.amount))
+    invest('')
+  }, [preset])
   function select(k: Mode) {
     choose(k)
     input(
@@ -259,7 +189,8 @@ function Ticket({ w, m, p, s, t, side, review, login }: FormProps) {
   const base = { id: m.id, version: m.version }
   function action(): Action | null {
     if (!kind) return null
-    if (kind === 'cashout') return { ...base, type: 'cashout', amount: 0 }
+    if (kind === 'cashout')
+      return { ...base, type: 'cashout', amount: 0, bps: m.version === 3 ? bps : undefined }
     if (!validAmount(amount) || (releasing && value > (p?.deposited || 0))) return null
     if (kind === 'buy' || kind === 'switch') return { ...base, type: kind, amount: value, yes, min: 0 }
     if (kind === 'reuse')
@@ -284,7 +215,26 @@ function Ticket({ w, m, p, s, t, side, review, login }: FormProps) {
   const needsQuote = kind === 'buy' || kind === 'cashout' || releasing
   const lookup =
     needsQuote && a
-      ? JSON.stringify([a, w?.address, m.reserve, m.vault, destination?.reserve, p?.deposited])
+      ? JSON.stringify([
+          a,
+          w?.address,
+          m.reserve,
+          m.vault,
+          m.yesFace,
+          m.noFace,
+          m.yesUnits,
+          m.noUnits,
+          p?.deposited,
+          p?.yesUnits,
+          p?.noUnits,
+          kind === 'reuse' && [
+            destination?.reserve,
+            destination?.yesFace,
+            destination?.noFace,
+            destination?.yesUnits,
+            destination?.noUnits,
+          ],
+        ])
       : ''
   useEffect(() => {
     if (!lookup || !a) return
@@ -389,12 +339,41 @@ function Ticket({ w, m, p, s, t, side, review, login }: FormProps) {
               </label>
             </>
           )}
-          {kind === 'cashout' && (
-            <p>
-              Sell all your prediction holdings to the exit vault at its current bid. Liquidity shares
-              stay in your wallet.
-            </p>
-          )}
+          {kind === 'cashout' &&
+            (m.version === 3 ? (
+              <div className="depthCash">
+                <div className="line">
+                  <label htmlFor="cash-fraction">Sell to exit vault</label>
+                  <strong>{fmt(bps / 100)}%</strong>
+                </div>
+                <input
+                  id="cash-fraction"
+                  type="range"
+                  min={1}
+                  max={10000}
+                  step={1}
+                  value={bps}
+                  aria-valuetext={fmt(bps / 100) + '%'}
+                  onChange={(e) => setBps(Number(e.target.value))}
+                />
+                <div className="quick">
+                  {[25, 50, 75, 100].map((v) => (
+                    <button
+                      type="button"
+                      key={v}
+                      aria-pressed={bps === v * 100}
+                      onClick={() => setBps(v * 100)}
+                    >
+                      {v}%
+                    </button>
+                  ))}
+                </div>
+                <Stat label="Prediction holdings kept">{fmt((10000 - bps) / 100)}%</Stat>
+                {!!p?.seeded && <Stat label="Liquidity shares kept">100%</Stat>}
+              </div>
+            ) : (
+              <p>Sell all prediction holdings to the exit vault. You keep your liquidity shares.</p>
+            ))}
           {releasing && (
             <p>
               {kind === 'switch'
@@ -478,13 +457,25 @@ function Ticket({ w, m, p, s, t, side, review, login }: FormProps) {
                       <Stat label={kind === 'buy' ? 'Winning payout' : 'New winning payout'}>
                         <span className="green">{money(q.payout)}</span>
                       </Stat>
-                      <Stat label="Minimum · 0.5% tolerance">{money(guard(q.payout))}</Stat>
+                      <Stat label="Protected minimum · 0.5%">{fmt(guard(q.payout), 7)} XLM</Stat>
                       {kind === 'buy' && <Growth m={m} yes={yes} value={value} payout={q.payout} />}
                     </>
                   )}
                 </>
               )}
             </div>
+          )}
+          {needsQuote && q && (
+            <Simulation
+              {...{ m, p, kind, q, yes, destination, place }}
+              amount={value}
+              bps={a?.type === 'cashout' ? a.bps : undefined}
+              destinationPosition={
+                kind === 'reuse' && destination
+                  ? s.positions.find((other) => key(other) === key(destination))
+                  : undefined
+              }
+            />
           )}
           <button
             className="primary full"
@@ -507,7 +498,7 @@ function Ticket({ w, m, p, s, t, side, review, login }: FormProps) {
         <>
           {status === 'Awaiting price' && (
             <>
-              {t <= m.opens + 300 ? (
+              {t < m.opens + 300 ? (
                 simple({ ...base, type: 'start' })
               ) : (
                 <p>The opening price was missed. Refunds unlock {stamp(m.deadline)}.</p>
@@ -515,9 +506,9 @@ function Ticket({ w, m, p, s, t, side, review, login }: FormProps) {
             </>
           )}
           {status === 'Closed' &&
-            (m.oracle && m.target && t <= m.closes + 300 ? (
+            (m.oracle && m.target && t < m.closes + 300 ? (
               simple({ ...base, type: 'settle' })
-            ) : !m.oracle && w?.address === m.resolver ? (
+            ) : !m.oracle && !m.review && w?.address === m.resolver ? (
               <>
                 <Sides {...{ yes, set }} />
                 {simple({ ...base, type: 'resolve', yes })}
@@ -528,7 +519,9 @@ function Ticket({ w, m, p, s, t, side, review, login }: FormProps) {
           {status === 'Unfunded' && <p>The seeding period ended without liquidity.</p>}
           {final && (
             <>
-              <Stat label="Outcome">{m.result?.toUpperCase() || 'Timeout'}</Stat>
+              <Stat label="Outcome">
+                {m.result?.toUpperCase() || (m.invalid ? 'Invalid · refund' : 'Timeout')}
+              </Stat>
               {p && !p.claimed && due > 0 ? (
                 <>
                   <Stat label="Available">{money(due)}</Stat>
@@ -570,11 +563,13 @@ export function Trade(props: Props & { side?: string; toggle: (m: Market) => voi
   const p = s.positions.find((p) => key(p) === key(m))
   const [share, show] = useState(false),
     [mine, only] = useState(false)
-  const activity = s.activity.filter((e) => key(e) === key(m))
+  const activity = useMemo(() => s.activity.filter((e) => key(e) === key(m)), [s.activity, m])
+  const [draft, setDraft] = useState<Draft>({ yes: props.side !== 'no', amount: 10 })
+  const [preset, pick] = useState<Draft>()
+  const rail = useRef<HTMLDivElement>(null)
   const owner = location.hash.split('/')[4]
-  const chart = series(m, activity)
-  const resolution = activity.find((e) => e.action === 'settle' || e.action === 'resolve')
-  const contract = m.version === 1 ? v1 : s.contract
+  const resolution = activity.find((e) => ['settle', 'resolve', 'invalid'].includes(e.action))
+  const contract = m.version === 1 ? v1 : m.version === 2 ? deployment.contractId : v3.contractId
   return (
     <div className="wrap subpage trade">
       <div className="line backbar">
@@ -583,6 +578,15 @@ export function Trade(props: Props & { side?: string; toggle: (m: Market) => voi
           Markets
         </a>
         <div className="row">
+          {t < m.deadline && !m.result && !m.invalid && (
+            <button
+              className="icon"
+              aria-label="Set an alert"
+              onClick={() => window.dispatchEvent(new Event('orbit:alert'))}
+            >
+              <Bell size={18} />
+            </button>
+          )}
           <Book active={saved.includes(key(m))} onClick={() => toggle(m)} />
           <button className="ghost" onClick={() => show(true)}>
             <Share2 size={16} />
@@ -591,10 +595,11 @@ export function Trade(props: Props & { side?: string; toggle: (m: Market) => voi
         </div>
       </div>
       <div className="tradeHead row">
-        <Token asset={m.asset} size={56} />
+        <SymbolMark m={m} />
         <div>
-          <h1>{m.question}</h1>
+          <h1>{title(m)}</h1>
           <div className="summary row">
+            <span>{category(m)}</span>
             <span>
               <Clock3 />
               {timeLeft(m, t)}
@@ -604,18 +609,17 @@ export function Trade(props: Props & { side?: string; toggle: (m: Market) => voi
               {money(m.reserve)} pool
             </span>
             <span>
-              {m.oracle ? '15 min · Reflector' : 'Manual'} · V{m.version}
+              {m.oracle ? roundLabel(m) + ' · Reflector' : m.review ? 'Reviewed' : 'Manual'} · V
+              {m.version}
             </span>
           </div>
         </div>
       </div>
       <div className="tradeGrid">
-        <MarketGraph
-          {...{ m, chart, t }}
-          count={activity.filter((a) => ['buy', 'switch', 'reuse'].includes(a.action)).length}
-        />
-        <div className="rail">
-          <Ticket {...props} p={p} />
+        <DepthChart {...{ m, t, draft, activity }} owner={w?.address} />
+        <div className="rail" ref={rail}>
+          <Ticket {...props} p={p} preset={preset} onDraft={setDraft} />
+          <Orders {...props} balance={s.balance} />
           {p && (
             <section className="panel">
               <h3 className="row">
@@ -624,7 +628,7 @@ export function Trade(props: Props & { side?: string; toggle: (m: Market) => voi
               </h3>
               <Proof p={p} m={m} />
               {w &&
-                m.version === 2 &&
+                m.version >= 2 &&
                 activity.some(
                   (e) => e.address === w.address && ['buy', 'reuse', 'switch'].includes(e.action),
                 ) && (
@@ -636,6 +640,21 @@ export function Trade(props: Props & { side?: string; toggle: (m: Market) => voi
           )}
         </div>
         <div className="info">
+          <ReviewPanel {...props} />
+          {m.version >= 2 && (
+            <LiquidityDepth
+              {...{ m, p, t, draft }}
+              pick={(next) => {
+                pick(next)
+                rail.current?.scrollIntoView({
+                  block: 'start',
+                  behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches
+                    ? 'instant'
+                    : 'smooth',
+                })
+              }}
+            />
+          )}
           <section className="panel">
             <h3>Market details</h3>
             <div className="stats">
@@ -650,7 +669,9 @@ export function Trade(props: Props & { side?: string; toggle: (m: Market) => voi
               <Stat label="Refund deadline">{stamp(m.deadline)}</Stat>
               <Stat label="Resolution">
                 {m.oracle ? (
-                  <LinkOut href={explorer('contract', deployment.oracle)}>Reflector</LinkOut>
+                  <LinkOut href={explorer('contract', m.version === 3 ? v3.oracle : deployment.oracle)}>
+                    Reflector
+                  </LinkOut>
                 ) : (
                   <LinkOut href={explorer('account', m.resolver)}>{short(m.resolver)}</LinkOut>
                 )}
@@ -666,7 +687,7 @@ export function Trade(props: Props & { side?: string; toggle: (m: Market) => voi
               <Stat label="Yes / No claims">
                 {fmt(m.yesFace, 3)} / {money(m.noFace)}
               </Stat>
-              {m.version === 2 && <Stat label="Exit vault">{money(m.vault || 0)}</Stat>}
+              {m.version >= 2 && <Stat label="Exit vault">{money(m.vault || 0)}</Stat>}
               <Stat label="Contract">
                 <LinkOut href={explorer('contract', contract)}>{short(contract)}</LinkOut>
               </Stat>
@@ -689,7 +710,7 @@ export function Trade(props: Props & { side?: string; toggle: (m: Market) => voi
           </section>
         </div>
       </div>
-      {props.side === 'receipt' && m.version === 2 && /^G[A-Z2-7]{55}$/.test(owner) && (
+      {props.side === 'receipt' && m.version >= 2 && /^G[A-Z2-7]{55}$/.test(owner) && (
         <PayoutReceipt m={m} activity={activity} owner={owner} />
       )}
       {share && (
@@ -736,94 +757,5 @@ function Growth({ m, yes, value, payout }: { m: Market; yes: boolean; value: num
       </Stat>
       <Stat label="Projected winning payout">{money(info.after)}</Stat>
     </details>
-  )
-}
-
-function MarketGraph({ m, chart, count, t }: { m: Market; chart: number[]; count: number; t: number }) {
-  const active = m.oracle && !m.result && t < m.closes
-  const [feed, choose] = useState(active)
-  const [data, save] = useState<{ time: number; price: number }[]>([])
-  const [down, offline] = useState(false)
-  const asset = m.asset
-  useEffect(() => {
-    if (!active || (asset !== 'BTC' && asset !== 'XLM')) return
-    let current = true
-    const refresh = async () => {
-      try {
-        const points = await (await import('./chain')).observations(asset)
-        if (current) {
-          save(points)
-          offline(points.length < 2)
-        }
-      } catch {
-        if (current) offline(true)
-      }
-    }
-    refresh()
-    const id = setInterval(refresh, 30000)
-    return () => {
-      current = false
-      clearInterval(id)
-    }
-  }, [active, asset])
-  const show = active && feed && data.length > 1
-  const latest = data.at(-1)
-  const time = (ts: number) =>
-    new Date(ts * 1000).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
-  return (
-    <section className="panel graph">
-      <div className="line graphTitle">
-        <h2>
-          {show && latest ? (
-            <>
-              {price(latest.price)} <span>{asset}</span>
-            </>
-          ) : (
-            <>
-              {fmt(m.yesPct, 1)}% <span>Yes</span>
-            </>
-          )}
-        </h2>
-        {active ? (
-          <div className="row graphChoice">
-            <button aria-pressed={!show} onClick={() => choose(false)}>
-              Odds
-            </button>
-            <button disabled={data.length < 2} aria-pressed={show} onClick={() => choose(true)}>
-              Price
-            </button>
-          </div>
-        ) : (
-          <small>Pool odds by trade</small>
-        )}
-      </div>
-      {show && latest ? (
-        <>
-          <Chart large values={data.map((item) => item.price)} times={data.map((item) => item.time)} />
-          <div className="line">
-            <small>
-              Reflector · {time(data[0].time)}–{time(latest.time)}
-            </small>
-            <small>
-              {t - latest.time > 360 || down
-                ? 'Last observation'
-                : m.target
-                  ? 'Open ' + price(m.target)
-                  : '5 min intervals'}
-            </small>
-          </div>
-        </>
-      ) : (
-        <>
-          <Chart large values={chart} />
-          <div className="line">
-            <small>Opening odds</small>
-            <small>
-              {count} recorded {count === 1 ? 'buy' : 'buys'}
-            </small>
-          </div>
-        </>
-      )}
-    </section>
   )
 }

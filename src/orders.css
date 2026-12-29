@@ -1,0 +1,99 @@
+.orderPanel {
+  scroll-margin-top: 26px;
+  font-variant-numeric: tabular-nums;
+}
+.orderPanel .line {
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
+.orderPanel h3 small {
+  margin-left: 3px;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 500;
+}
+.orderPanel .ghost {
+  min-height: 34px;
+  padding: 6px 11px;
+  font-size: 13px;
+  gap: 5px;
+  color: var(--green);
+}
+.orderPanel p {
+  font-size: 13px;
+  line-height: 1.6;
+  margin-top: 14px;
+}
+.orderPanel p:not([role='alert']) {
+  color: var(--muted);
+}
+.newLimit .sides {
+  margin: 17px 0;
+}
+.newLimit .field {
+  margin: 16px 0 0;
+}
+.newLimit .amount {
+  margin-top: 0;
+}
+.newLimit .amount input {
+  font-size: 19px;
+  min-height: 37px;
+}
+.newLimit .limitQuote {
+  font-size: 12.5px;
+  color: var(--muted);
+  margin-top: 8px;
+}
+.newLimit .limitQuote strong {
+  color: var(--soft);
+  font-weight: 550;
+  overflow-wrap: anywhere;
+}
+.newLimit .limitQuote button {
+  color: var(--green);
+  font-size: 12px;
+  min-height: 26px;
+}
+.newLimit .primary {
+  margin-top: 16px;
+}
+.limitItem {
+  border-top: 1px solid var(--line);
+  margin-top: 19px;
+  padding-top: 17px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.limitItem strong {
+  color: var(--soft);
+  font-weight: 540;
+  overflow-wrap: anywhere;
+}
+.limitItem .line:first-child strong {
+  font-size: 15px;
+  font-weight: 600;
+}
+.limitItem .line + .line {
+  margin-top: 5px;
+}
+.limitItem .limitOwner {
+  font-size: 12px;
+  margin-bottom: 13px;
+}
+.limitOwner a:hover {
+  color: var(--green);
+}
+.limitItem .orderActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 13px;
+}
+.limitItem .orderActions .ghost {
+  justify-content: center;
+  flex: 1 1 auto;
+}
+.limitItem .orderActions .ghost:first-child:not(:last-child) {
+  color: var(--soft);
+}

@@ -1,11 +1,10 @@
-import deployment from '../chain/deployment.json'
+import { target } from './target.ts'
 import { setTimeout as delay } from 'node:timers/promises'
 import { Contract, Keypair, scValToNative, xdr } from '@stellar/stellar-sdk'
 import { build, network, read as readLedger, sc, server, submit } from '../src/ledger.ts'
 import {
   eligible,
   FEED,
-  PERIOD,
   observationAction,
   schedule,
   TICKERS,
@@ -13,6 +12,7 @@ import {
   type Ticker,
 } from './schedule.ts'
 
+const { period, manifest: deployment } = target
 const feed = new Contract(FEED)
 let key = Keypair.random()
 let preparedUntil = 0
@@ -75,13 +75,12 @@ async function invoke(contract: Contract, name: string, ...args: xdr.ScVal[]) {
   const tx = await server.prepareTransaction(build(account, contract.call(name, ...args)))
   tx.sign(key)
   const label =
-    name === 'create_round'
+    name === target.create
       ? 'create:' + scValToNative(args[0])
       : name === 'seed'
         ? 'seed:' + scValToNative(args[0])
         : null
-  if (label)
-    uncertain.set(label, { hash: tx.hash().toString('hex'), until: Number(tx.timeBounds!.maxTime) })
+  if (label) uncertain.set(label, { hash: tx.hash().toString('hex'), until: Number(tx.timeBounds!.maxTime) })
   const receipt = await submit(tx)
   if (label) uncertain.delete(label)
   lastOperation = { method: name, ledger: receipt.ledger, hash: receipt.hash }
@@ -128,12 +127,7 @@ async function check(asset: Ticker) {
     const observation = await read<Observation | null | undefined>(feed, 'lastprice', priceArg(asset))
     if (!observation || observation.price <= 0n) throw Error(`Missing ${asset} observation`)
     const timestamp = Number(observation.timestamp)
-    const price = await read<Observation | null | undefined>(
-      feed,
-      'price',
-      priceArg(asset),
-      u64(timestamp),
-    )
+    const price = await read<Observation | null | undefined>(feed, 'price', priceArg(asset), u64(timestamp))
     if (price?.timestamp !== observation.timestamp || price.price !== observation.price)
       throw Error(`${asset} historical lookup mismatch`)
     const lag = (await ledgerTime()) - timestamp
@@ -171,16 +165,12 @@ const tracked = new Map<number, { closes: number; owner: string }>()
 const done = new Map<Ticker, number>()
 
 async function roundId(contract: Contract, asset: Ticker, opens: number) {
-  return read<number>(contract, 'round_id', symbol(asset), u64(opens))
+  return read<number>(contract, target.lookup, ...target.args(asset, opens))
 }
 
 async function lookup(contract: Contract, asset: Ticker, opens: number, id: number) {
   const market = await read<Round>(contract, 'market', u32(id))
-  if (
-    market.opens !== BigInt(opens) ||
-    market.asset !== asset ||
-    market.closes !== BigInt(opens + PERIOD)
-  )
+  if (market.opens !== BigInt(opens) || market.asset !== asset || market.closes !== BigInt(opens + period))
     throw Error('Round details mismatch')
   return market
 }
@@ -191,13 +181,13 @@ async function provision(contract: Contract, asset: Ticker, opens: number) {
   if (recovered) created.set(asset, Number(recovered))
   let id = await roundId(contract, asset, opens)
   if (!id) {
-    id = Number(await invoke(contract, 'create_round', symbol(asset), u64(opens)))
+    id = Number(await invoke(contract, target.create, ...target.args(asset, opens)))
     created.set(asset, id)
   }
   await recover('seed:' + id)
   const market = await lookup(contract, asset, opens, id)
   if (market.seeded < 2n) {
-    // create_round is unique per asset/boundary. Only the writer with the
+    // Creation is unique per asset, duration and boundary. Only the writer with the
     // successful receipt may seed, even during overlapping deployments.
     if (created.get(asset) !== id) throw Error('Awaiting creator funding')
     const owner = key.publicKey()
@@ -212,14 +202,9 @@ async function provision(contract: Contract, asset: Ticker, opens: number) {
 // data is late. The contract independently fetches and enforces the same observation.
 async function observe(contract: Contract, asset: Ticker, boundary: number) {
   if (done.get(asset) === boundary) return
-  const price = await read<Observation | null | undefined>(
-    feed,
-    'price',
-    priceArg(asset),
-    u64(boundary),
-  )
-  if (!eligible(price, boundary, await ledgerTime())) return
-  for (const opens of [boundary - PERIOD, boundary]) {
+  const price = await read<Observation | null | undefined>(feed, 'price', priceArg(asset), u64(boundary))
+  if (!eligible(price, boundary, await ledgerTime(), period)) return
+  for (const opens of [boundary - period, boundary]) {
     const id = await roundId(contract, asset, opens)
     if (!id) continue
     const m = await lookup(contract, asset, opens, id)
@@ -257,8 +242,10 @@ async function perform(label: string, work: () => Promise<void>) {
 
 export function roundStatus() {
   return {
+    version: target.version,
+    seconds: period,
     lastLedgerTime,
-    active: Object.fromEntries([...active].filter(([, v]) => v.opens + PERIOD > lastLedgerTime)),
+    active: Object.fromEntries([...active].filter(([, v]) => v.opens + period > lastLedgerTime)),
     funded: Object.fromEntries(
       [...funded].map(([asset, id]) => [asset, { id, opens: provisioned.get(asset) }]),
     ),
@@ -271,7 +258,7 @@ export function roundStatus() {
 // Both the CLI and HTTP service await a full cycle before scheduling the next.
 export async function keeperCycle() {
   await prepare()
-  const slot = schedule(await ledgerTime())
+  const slot = schedule(await ledgerTime(), period)
   let success = true
   if (slot.inWindow) {
     for (const asset of TICKERS) {
@@ -295,14 +282,14 @@ async function cli() {
   }
   const watch = process.argv.includes('--watch')
   if (!watch && !process.argv.includes('--once')) throw Error('Choose --check, --once, or --watch')
-  console.log('Stellar Testnet', contract.contractId(), 'LP', key.publicKey())
+  console.log('Stellar Testnet', contract.contractId(), period, 'seconds', 'LP', key.publicKey())
   do {
     const ok = await perform('cycle', keeperCycle)
     if (!watch) {
       if (!ok) process.exitCode = 1
       return
     }
-    const wait = schedule(Math.floor(Date.now() / 1000)).sleep
+    const wait = schedule(Math.floor(Date.now() / 1000), period).sleep
     await delay(1000 * (ok ? wait : Math.min(20, wait)))
   } while (watch)
 }

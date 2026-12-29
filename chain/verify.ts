@@ -10,10 +10,7 @@ import manifest from './deployment.json'
 import pilot from './pilot-receipts.json'
 import qa from './qa-receipts.json'
 
-for (const path of [
-  '../release/orbit_pmm.wasm',
-  '../contract/target/wasm32v1-none/release/orbit_pmm.wasm',
-]) {
+for (const path of ['../release/orbit_pmm.wasm']) {
   const file = new URL(path, import.meta.url)
   if (!existsSync(file)) continue
   assert.equal(

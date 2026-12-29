@@ -2,8 +2,12 @@ import type { Activity, Market } from './model'
 
 type Change = { event: Activity; yes: number; no: number; deltaYes: number; deltaNo: number }
 type Receipt = { yes: number; no: number; log: Change[] }
-type Leg = { face: bigint; units: bigint }
-type Trader = { yes: bigint; no: bigint; deposited: bigint }
+export type Leg = { face: bigint; units: bigint }
+export type Trader = { yes: bigint; no: bigint; deposited: bigint }
+export type TradeBook = {
+  holdings: Map<string, Trader>
+  sales: { event: Activity; basis: bigint }[]
+}
 
 const nonTrading = new Set([
   'create',
@@ -14,18 +18,28 @@ const nonTrading = new Set([
   'collect',
   'pledge',
   'execute',
+  'order',
+  'filled',
+  'cancelled',
+  'comment',
+  'invalid',
+  'propose',
+  'dispute',
+  'ruling',
+  'adjudicate',
+  'finalize',
 ])
 const scale = 10_000_000n
-const xlm = (n: bigint) => Number(n) / Number(scale)
-const stroops = (n: number) => {
+export const xlm = (n: bigint) => Number(n) / Number(scale)
+export const stroops = (n: number) => {
   const raw = Math.round(n * Number(scale))
   return Number.isSafeInteger(raw) && n >= 0 && xlm(BigInt(raw)) === n ? BigInt(raw) : -1n
 }
-const payout = (side: Leg, units: bigint) => (side.units ? (units * side.face) / side.units : 0n)
+export const payout = (side: Leg, units: bigint) => (side.units ? (units * side.face) / side.units : 0n)
 
 // Mirrors purchase and retire in contract/src/lib.rs. Claims use integer shares,
 // not the sum of rounded receipt amounts. Issuance floors, retirement rounds up.
-function buy(
+export function buy(
   reserve: bigint,
   halfSeed: bigint,
   yes: Leg,
@@ -49,7 +63,7 @@ function buy(
   return payout(side, units)
 }
 
-function retire(leg: Leg, owner: Trader, key: 'yes' | 'no', amount: bigint) {
+export function retire(leg: Leg, owner: Trader, key: 'yes' | 'no', amount: bigint) {
   if (!leg.face || !leg.units) return false
   const burn = (amount * leg.units + leg.face - 1n) / leg.face
   if (burn > owner[key]) return false
@@ -61,9 +75,15 @@ function retire(leg: Leg, owner: Trader, key: 'yes' | 'no', amount: bigint) {
 
 /** Rebuild a trader's two conditional payouts. Omit the receipt if the events
  * cannot reproduce the market. LP shares and vault collections are separate. */
-export function replay(m: Market, activity: Activity[], address: string): Receipt | null {
-  if (m.version !== 2 || !address) return null
+export function replay(
+  m: Market,
+  activity: Activity[],
+  address: string,
+  onVerified?: (book: TradeBook) => void,
+): Receipt | null {
+  if (m.version === 1 || !address) return null
   const log: Change[] = []
+  const sales: TradeBook['sales'] = []
   const yes: Leg = { face: 0n, units: 0n }
   const no: Leg = { face: 0n, units: 0n }
   const accounts = new Map<string, Trader>()
@@ -79,7 +99,7 @@ export function replay(m: Market, activity: Activity[], address: string): Receip
   // Keep the ledger's order, including multiple events at the same timestamp.
   for (let i = activity.length - 1; i >= 0; i--) {
     const event = activity[i]
-    if (event.id !== m.id || event.version !== 2) continue
+    if (event.id !== m.id || event.version !== m.version) continue
     const { action } = event
     if (nonTrading.has(action)) continue
     const amount = stroops(event.amount)
@@ -116,11 +136,25 @@ export function replay(m: Market, activity: Activity[], address: string): Receip
       if (!retire(yes, owner, 'yes', removed) || !retire(no, owner, 'no', removed)) return null
       owner.deposited -= removed
       reserve -= amount
-    } else if (action === 'cashout') {
+    } else if (action === 'cashout' || action === 'partial') {
       // The vault now owns these units. They stay in circulation.
-      if (owner.deposited < amount) return null
-      if (vault !== undefined) vault -= amount
-      owner.yes = owner.no = owner.deposited = 0n
+      const bps = action === 'cashout' ? 10_000 : event.bps
+      if (
+        !bps ||
+        !Number.isInteger(bps) ||
+        bps < 1 ||
+        bps > 10_000 ||
+        (action === 'partial' && bps === 10_000)
+      )
+        return null
+      const sold = (n: bigint) => (n * BigInt(bps)) / 10_000n
+      const basis = sold(owner.deposited)
+      if (basis < amount || vault === undefined || vault < amount) return null
+      sales.push({ event, basis })
+      vault -= amount
+      owner.yes -= sold(owner.yes)
+      owner.no -= sold(owner.no)
+      owner.deposited -= basis
     } else return null
 
     const nextY = payout(yes, me.yes)
@@ -146,13 +180,19 @@ export function replay(m: Market, activity: Activity[], address: string): Receip
     no.face !== stroops(m.noFace)
   )
     return null
+  if (onVerified) {
+    const holdings = new Map<string, Trader>()
+    for (const [owner, h] of accounts)
+      holdings.set(owner, { yes: payout(yes, h.yes), no: payout(no, h.no), deposited: h.deposited })
+    onVerified({ holdings, sales })
+  }
   return { yes: xlm(y), no: xlm(n), log: log.reverse() }
 }
 
 // If this order fills and a single opposing order follows it, how much will
 // the incremental claim be worth? Whole stroops, same floor as purchase().
 export function growthPreview(m: Market, onYes: boolean, order: number, opposing: number) {
-  if (m.version !== 2 || !m.yesUnits || !m.noUnits || !m.seeded) return null
+  if (m.version === 1 || !m.yesUnits || !m.noUnits || !m.seeded) return null
   const yes = { face: stroops(m.yesFace), units: BigInt(m.yesUnits) }
   const no = { face: stroops(m.noFace), units: BigInt(m.noUnits) }
   const owner = { yes: 0n, no: 0n, deposited: 0n },

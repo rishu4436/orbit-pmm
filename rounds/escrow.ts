@@ -2,10 +2,11 @@
 // Only signed pledges emitted by the deployed contract are considered.
 import { Contract, Keypair, scValToNative, xdr } from '@stellar/stellar-sdk'
 import { build, network, read, sc, server, submit, wait } from '../src/ledger.ts'
-import manifest from '../chain/deployment.json'
+import { target } from './target.ts'
 import { ensureAccount } from './keeper.ts'
 
 type Job = { id: number; owner: string; checkAt: number }
+const { manifest } = target
 const pending = new Map<string, Job>()
 const contract = new Contract(manifest.contractId)
 const sponsor = Keypair.random()
@@ -95,6 +96,7 @@ async function processJob(job: Job, now: number) {
 }
 export function escrowStatus() {
   return {
+    version: target.version,
     pending: pending.size,
     released: paid,
     oldestScanned,

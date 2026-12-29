@@ -1,0 +1,926 @@
+:root {
+  --bg: #0b0c10;
+  --panel: #14151b;
+  --line: #282a34;
+  --muted: #a3a5b4;
+  --soft: #d1d3df;
+  --violet: #c0a4ff;
+  --green: #60e3b4;
+  --red: #ff8a9d;
+  --radius: 16px;
+}
+body {
+  background: var(--bg) !important;
+}
+.wrap {
+  width: min(90%, 1280px);
+}
+header {
+  background: #0d0e12;
+}
+.bar {
+  height: 74px;
+  gap: clamp(28px, 4vw, 65px);
+}
+.brand {
+  font-size: 28px;
+}
+.brand img {
+  width: 38px;
+  height: 38px;
+}
+nav {
+  gap: clamp(18px, 2.5vw, 34px);
+}
+nav a {
+  font-size: 14px;
+}
+.rightNav {
+  gap: 19px;
+}
+.primary {
+  background: #bea1ff;
+  border-radius: 10px;
+  box-shadow: inset 0 1px 0 #fff2;
+}
+.alertBell {
+  position: relative;
+}
+.alertBell i {
+  position: absolute;
+  top: 4px;
+  right: 6px;
+  height: 7px;
+  width: 7px;
+  background: var(--green);
+  border-radius: 100%;
+}
+.alertItem {
+  display: flex;
+  align-items: center;
+  font-size: 13px;
+  line-height: 1.45;
+  border-top: 1px solid var(--line);
+  padding: 14px 0;
+  overflow-wrap: anywhere;
+}
+a.alertItem {
+  display: block;
+}
+.alertItem small {
+  display: block;
+  color: var(--violet);
+  margin-bottom: 3px;
+}
+.alertOpt {
+  font-size: 13px;
+  color: var(--soft);
+  margin-block: 15px;
+}
+.guideCaption {
+  margin: -6px 0 18px;
+}
+.stat strong {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+dialog .stat {
+  align-items: flex-start;
+}
+dialog .stat span:first-child {
+  flex-shrink: 0;
+  max-width: 44%;
+}
+.launch.hero {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1.07fr) minmax(392px, 0.93fr);
+  align-items: center;
+  gap: 7%;
+  min-height: 0;
+  padding: 45px 0 44px;
+  isolation: isolate;
+  background: none;
+}
+.launch.hero:before {
+  background: radial-gradient(ellipse at 52% 34%, #9669e118, transparent 54%);
+  inset: 0 -18%;
+  z-index: -2;
+  pointer-events: none;
+}
+.launch .planet {
+  display: block;
+  left: 30%;
+  top: 46%;
+  width: 46%;
+  height: auto;
+  opacity: 0.5;
+  z-index: -1;
+  mask-image: linear-gradient(100deg, transparent 5%, black 45%, transparent 93%);
+  transform: translateY(-50%) rotate(-10deg);
+  pointer-events: none;
+}
+.launch .planet img {
+  width: 100%;
+  max-width: none;
+  mask-image: linear-gradient(transparent, black 15% 85%, transparent);
+}
+.launchCopy {
+  padding-block: 12px;
+  isolation: isolate;
+}
+.launchEyebrow,
+.proofLabel,
+.replayFoot a,
+.replayFoot span,
+.traceLink,
+.roundNote {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.launchEyebrow {
+  color: #cab0ff;
+  font-size: 13px;
+  letter-spacing: 0.004em;
+  font-weight: 540;
+  margin-bottom: 18px;
+}
+.launch.hero h1 {
+  font:
+    690 clamp(44px, 4.51vw, 68px)/1.04 Inter,
+    sans-serif;
+  letter-spacing: -0.064em;
+  color: #f7f6fa;
+  text-wrap: balance;
+}
+.launch.hero h1 span {
+  color: #c0a5ff;
+  background: linear-gradient(95deg, #dbcaff, #b68cff);
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+.launchCopy p {
+  max-width: 422px;
+  font-size: clamp(15px, 1.13vw, 17px);
+  margin: 18px 0 24px;
+  line-height: 1.57;
+  letter-spacing: -0.014em;
+  color: #bbbdca;
+}
+.launchActions {
+  gap: 26px;
+}
+.launchActions .plain {
+  color: #ddddea;
+}
+.launchActions .plain svg {
+  width: 13px;
+}
+.replayCard {
+  min-width: 0;
+  position: relative;
+  border: 1px solid #ffffff21;
+  background: linear-gradient(135deg, rgba(30, 29, 41, 0.96), rgba(18, 19, 25, 0.97) 75%);
+  border-radius: 19px;
+  padding: 21px 26px 18px;
+  box-shadow: 0 13px 40px #0002;
+  isolation: isolate;
+}
+.proofLabel {
+  color: #f4f3fa;
+  font-weight: 600;
+  letter-spacing: -0.022em;
+  font-size: 16px;
+}
+.proofLabel svg {
+  color: var(--violet);
+}
+.traceLink,
+.replayFoot a {
+  font-size: 12px;
+  color: #c5abff;
+  font-weight: 520;
+  gap: 4px;
+}
+.replayHead {
+  margin: 17px 0 6px;
+  gap: 10px;
+}
+.replayHead div {
+  display: grid;
+  gap: 4px;
+}
+.replayHead div:last-child {
+  text-align: right;
+}
+.replayHead small {
+  font-size: 12px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.replayHead small:before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 2px;
+  background: var(--green);
+}
+.replayHead div + div small {
+  justify-content: flex-end;
+}
+.replayHead div + div small:before {
+  background: #bc9afa;
+}
+.replayHead b {
+  font-size: clamp(20px, 1.9vw, 28px);
+  font-weight: 620;
+  letter-spacing: -0.043em;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+  color: var(--green);
+}
+.replayHead div + div b {
+  color: #cfb7ff;
+}
+.replayHead em {
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
+  font-style: normal;
+}
+.payoutChart {
+  display: block;
+  width: 100%;
+  height: 111px;
+  overflow: visible;
+}
+.replaySteps {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 4px -5px 12px;
+  gap: 3px;
+}
+.replaySteps button {
+  font-size: 12px;
+  color: var(--muted);
+  padding: 6px 8px;
+  border-radius: 6px;
+  letter-spacing: -0.012em;
+}
+.replaySteps button:hover {
+  background: #ffffff09;
+}
+.replaySteps button[aria-pressed='true'] {
+  color: white;
+  background: #ffffff12;
+}
+.replayFoot {
+  padding-top: 13px;
+  border-top: 1px solid #ffffff12;
+  gap: 5px;
+  font-size: 12px;
+  color: #c7c8d3;
+}
+.replayFoot span svg {
+  color: var(--green);
+}
+.replayFoot a {
+  white-space: nowrap;
+}
+.compareTable {
+  margin-block: 18px;
+}
+.compareTable > * {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr 1fr;
+  font-size: 13px;
+  gap: 6px;
+  padding: 12px 9px;
+  width: 100%;
+  text-align: right;
+}
+.compareTable > * :first-child {
+  text-align: left;
+}
+.compareTable b {
+  color: var(--green);
+}
+.compareTable button[aria-pressed='true'] {
+  background: #ffffff0c;
+  border-radius: 9px;
+}
+.compareLinks {
+  margin-block: 18px;
+}
+.formula {
+  font-size: 13px;
+  color: var(--soft);
+}
+.formula summary {
+  cursor: pointer;
+}
+.formula p {
+  margin-top: 10px;
+}
+.listing {
+  border-top: 1px solid var(--line);
+  padding-top: 25px;
+}
+.marketHeader {
+  margin-bottom: 17px;
+}
+.marketHeader h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 27px;
+}
+.marketCount {
+  color: #aaa9b9;
+  font-size: 13px;
+  letter-spacing: 0;
+  font-weight: 550;
+  background: #ffffff0a;
+  border: 1px solid #ffffff0c;
+  border-radius: 7px;
+  padding: 4px 8px;
+}
+.create {
+  color: #eee9fe;
+  background: #211d2d;
+  border-color: #3a304f;
+}
+.tabs {
+  gap: 3px;
+}
+.tabs button {
+  padding-inline: 12px;
+  gap: 7px;
+  font-size: 13.5px;
+}
+.tabs button[aria-pressed='true'] {
+  background: #292036;
+  border-color: #443458;
+  color: #d1b6ff;
+}
+.toolbar {
+  margin-bottom: 13px;
+}
+.topics {
+  display: flex;
+  gap: clamp(14px, 2vw, 26px);
+  flex-wrap: wrap;
+  margin: 0 0 18px;
+  border-bottom: 1px solid #ffffff0e;
+}
+.topics button {
+  font-size: 13px;
+  color: var(--muted);
+  font-weight: 490;
+  padding-block: 6px 11px;
+  border-bottom: 2px solid transparent;
+}
+.topics button:hover {
+  color: white;
+}
+.topics button[aria-pressed='true'] {
+  color: #f6f5ff;
+  border-color: var(--violet);
+}
+.trendNote,
+.roundNote {
+  font-size: 13px;
+  margin-bottom: 18px;
+  color: var(--muted);
+}
+.roundNote a {
+  color: var(--violet);
+}
+.cardgrid {
+  gap: 15px;
+}
+.marketCard {
+  padding: 19px 20px 15px;
+  background: linear-gradient(140deg, #18191f, #131419);
+  border-color: #ffffff17;
+}
+.cardTop {
+  gap: 12px;
+  align-items: start;
+}
+.cardTop h3 {
+  font-size: 16px;
+  line-height: 1.39;
+  font-weight: 585;
+}
+.cardKicker {
+  display: block;
+  margin-bottom: 5px;
+  font-size: 11.5px;
+  line-height: 1.5;
+  letter-spacing: 0.005em;
+  font-weight: 510;
+  color: #a8a9b7;
+}
+.cardKicker i {
+  display: inline-block;
+  vertical-align: 2px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--green);
+  margin-left: 4px;
+}
+.categoryMark {
+  width: 37px;
+  height: 37px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+.Technology {
+  background: #26354c;
+  color: #99c2ff;
+}
+.Politics {
+  background: #39304e;
+  color: #c3adff;
+}
+.Sports {
+  background: #3b331e;
+  color: #ffd587;
+}
+.Entertainment {
+  background: #4b2e3a;
+  color: #ffaccb;
+}
+.oddsline {
+  margin: 14px 0 16px;
+}
+.oddsline strong {
+  font-size: 29px;
+}
+.marketCard .chart {
+  height: 40px;
+}
+.marketCard .pair a {
+  justify-content: space-between;
+  padding-inline: 15px;
+}
+.cardFoot {
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.cardFoot span {
+  font-size: 12px;
+}
+@media (min-width: 1000px) and (max-width: 1130px) {
+  .search input {
+    width: 125px;
+  }
+  .tabs button {
+    padding-inline: 10px;
+  }
+}
+@media (max-width: 1080px) {
+  .bar {
+    gap: 26px;
+  }
+  .rightNav {
+    gap: 12px;
+  }
+  nav {
+    gap: 18px;
+  }
+  .launch.hero {
+    gap: 4%;
+  }
+  .launchCopy p {
+    max-width: 360px;
+  }
+  .replayCard {
+    padding: 20px;
+  }
+  .testnet {
+    font-size: 12px;
+  }
+  .launch .planet {
+    left: 25%;
+    width: 60%;
+    opacity: 0.36;
+  }
+}
+@media (max-width: 999px) {
+  .toolbar {
+    flex-wrap: wrap;
+  }
+  .bar {
+    height: 68px;
+  }
+  .rightNav .testnet {
+    display: none;
+  }
+  .cardgrid {
+    grid-template-columns: 1fr 1fr;
+  }
+  .launch.hero {
+    padding: 32px 0;
+    grid-template-columns: minmax(0, 1fr) minmax(340px, 1fr);
+  }
+  .launch.hero h1 {
+    font-size: clamp(36px, 4.7vw, 43px);
+  }
+  .launchActions {
+    gap: 14px;
+  }
+  .launchActions .primary {
+    padding-inline: 13px;
+  }
+  .launchActions button {
+    font-size: 13px;
+  }
+  .replayCard {
+    padding: 17px;
+  }
+  .payoutChart {
+    height: 92px;
+  }
+  .replaySteps button {
+    font-size: 11.5px;
+    padding: 6px;
+  }
+  .launchEyebrow {
+    font-size: 12px;
+  }
+  .searchRow {
+    flex: 1;
+    min-width: min(340px, 100%);
+  }
+  .search {
+    flex: 1;
+    min-width: 0;
+  }
+  .search input {
+    width: 100%;
+  }
+  .toolbar {
+    gap: 15px;
+  }
+  .launchCopy p {
+    font-size: 15px;
+  }
+  .tabs {
+    gap: 3px;
+  }
+  .bar nav a {
+    font-size: 13px;
+  }
+}
+@media (max-width: 810px) {
+  .bar {
+    height: auto;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 0;
+    padding: 12px 0 0;
+  }
+  .bar .brand {
+    font-size: 24px;
+    gap: 5px;
+  }
+  .brand img {
+    width: 34px;
+    height: 34px;
+  }
+  .rightNav {
+    grid-row: 1;
+    grid-column: 2;
+  }
+  .bar nav {
+    height: 47px;
+    grid-row: 2;
+    grid-column: span 2;
+    gap: 24px;
+  }
+  .bar nav a {
+    font-size: 13px;
+  }
+  .connect {
+    min-height: 36px;
+    padding-inline: 13px;
+    font-size: 13px;
+  }
+  .launch.hero {
+    display: block;
+    padding: 28px 0;
+  }
+  .launchCopy {
+    padding: 0 0 25px;
+  }
+  .launch .planet {
+    width: 60%;
+    top: 19%;
+    left: 49%;
+    opacity: 0.68;
+    mask-image: linear-gradient(100deg, transparent, black 45%, transparent 96%);
+  }
+  .launch.hero h1 {
+    font-size: 48px;
+  }
+  .launchCopy p {
+    max-width: 405px;
+  }
+  .replayCard {
+    max-width: none;
+  }
+  .launchActions {
+    gap: 20px;
+  }
+  .replayHead b {
+    font-size: 23px;
+  }
+  .payoutChart {
+    height: 105px;
+  }
+  .launchEyebrow {
+    margin-bottom: 13px;
+  }
+  .toolbar {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .tabs {
+    justify-content: start;
+  }
+  .tabs button {
+    font-size: 13px;
+  }
+  .topics {
+    gap: 0 17px;
+  }
+  .topics button {
+    font-size: 12px;
+  }
+  .marketHeader {
+    margin-bottom: 16px;
+  }
+  .marketCard {
+    padding: 16px;
+  }
+  .launchCopy p {
+    margin: 13px 0 18px;
+  }
+  .searchRow {
+    min-width: 100%;
+  }
+}
+@media (max-width: 660px) {
+  .cardgrid {
+    grid-template-columns: 1fr;
+  }
+  .launch .planet {
+    left: 41%;
+    width: 79%;
+    top: 19%;
+    opacity: 0.33;
+  }
+  .launch.hero h1 {
+    font-size: clamp(34px, 9.9vw, 47px);
+  }
+  .launchCopy p {
+    font-size: 14px;
+    max-width: 91%;
+  }
+  .launchEyebrow {
+    font-size: 12px;
+  }
+  .bar nav {
+    gap: 0;
+    justify-content: space-between;
+  }
+  .rightNav {
+    gap: 6px;
+  }
+  .launchActions button {
+    font-size: 13px;
+  }
+  .launchActions .primary {
+    min-height: 42px;
+  }
+  .launchActions {
+    gap: 18px;
+  }
+  .tabs button {
+    padding-inline: 8px;
+    font-size: 12px;
+  }
+  .replayHead b {
+    font-size: 21px;
+  }
+  .replayCard {
+    padding: 17px;
+  }
+  .replayHead em {
+    font-size: 11px;
+  }
+  .replayHead small,
+  .replaySteps button,
+  .replayFoot,
+  .replayFoot a,
+  .traceLink {
+    font-size: 11.5px;
+  }
+  .replaySteps {
+    gap: 0;
+  }
+  .proofLabel {
+    font-size: 14px;
+  }
+  .replayHead {
+    margin-top: 14px;
+  }
+  .payoutChart {
+    height: 90px;
+  }
+  .launch.hero {
+    padding: 27px 0 22px;
+  }
+  .listing {
+    padding-top: 20px;
+  }
+  .marketHeader h2 {
+    font-size: 24px;
+  }
+  .tabs {
+    justify-content: space-between;
+    gap: 1px;
+  }
+  .tabs button {
+    min-height: 34px;
+    gap: 3px;
+  }
+  .tabs button svg {
+    display: none;
+  }
+  .topics {
+    row-gap: 1px;
+  }
+  .topics button {
+    padding: 4px 0 7px;
+  }
+  .topics {
+    column-gap: 15px;
+    margin-bottom: 12px;
+  }
+  .replayFoot span {
+    gap: 5px;
+  }
+  .cardFoot span {
+    font-size: 12px;
+  }
+}
+@media (max-width: 390px) {
+  .launchActions {
+    gap: 13px;
+  }
+  .launchActions button {
+    font-size: 12px;
+  }
+  .tabs button {
+    font-size: 11.5px;
+    padding: 5px 4px;
+  }
+  .launch.hero h1 {
+    font-size: 9.55vw;
+  }
+  .bar nav a {
+    font-size: 12px;
+  }
+  .replayCard {
+    padding: 14px;
+  }
+  .replayFoot,
+  .replayFoot a,
+  .traceLink,
+  .replaySteps button,
+  .replayHead small {
+    font-size: 10.5px;
+  }
+  .replaySteps button {
+    padding-inline: 4px;
+  }
+  .replayHead b {
+    font-size: 19px;
+  }
+  .replayHead em {
+    font-size: 10px;
+  }
+  .launchEyebrow {
+    font-size: 11px;
+  }
+  .replayFoot span {
+    gap: 4px;
+  }
+  .replayFoot span svg {
+    display: none;
+  }
+  .compareLinks a {
+    padding: 5px;
+    font-size: 12px;
+  }
+  .replayHead div {
+    gap: 5px;
+  }
+  .rightNav .connect svg {
+    display: none;
+  }
+}
+.launch.hero {
+  text-align: left;
+}
+.launch .planet {
+  position: absolute;
+  margin: 0;
+}
+@media (max-width: 660px) {
+  .launch .planet {
+    left: 43%;
+    width: 81%;
+    top: 21%;
+    opacity: 0.41;
+  }
+  .launchActions {
+    justify-content: flex-start;
+  }
+  .launch.hero h1 {
+    line-height: 1.075;
+  }
+  .launchCopy p {
+    max-width: 93%;
+  }
+}
+.guidedSteps {
+  border: 1px solid var(--line);
+  padding: 13px 19px 16px;
+  background: #101116;
+  border-radius: 14px;
+  margin-bottom: 19px;
+}
+.guidedSteps .row {
+  gap: 4px;
+}
+.guidedSteps h3 {
+  font-size: 18px;
+  margin-top: 9px;
+}
+.guidedSteps p {
+  font-size: 14px;
+  margin: 9px 0 14px;
+  color: #bcbeca;
+}
+.guidedSteps .line:last-child {
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+  margin-top: 15px;
+  flex-wrap: wrap;
+}
+.guidedSteps .line a {
+  font-size: 13px;
+  font-weight: 520;
+  color: var(--violet);
+}
+.tradeHead .categoryMark,
+.tradeHead .coin {
+  width: 50px !important;
+  height: 50px !important;
+}
+@media (max-width: 660px) {
+  .tradeHead .categoryMark,
+  .tradeHead .coin {
+    width: 36px !important;
+    height: 36px !important;
+  }
+  .launch .planet {
+    opacity: 0.25;
+    top: 16%;
+    left: 49%;
+  }
+  .launchCopy p {
+    max-width: 100%;
+  }
+}
+.syncIssue {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  padding-top: 16px;
+  font-size: 13px;
+  color: var(--soft);
+}
+.syncIssue button {
+  color: var(--violet);
+}

@@ -1,6 +1,6 @@
-# Orbit 15-minute rounds
+# Orbit Testnet rounds
 
-Run from the project root after `npm ci` with Node 24.5+ and a deployed Testnet contract in `chain/deployment.json`.
+Run from the project root after `npm ci` with Node 24.5+. The default worker uses the v2 Testnet deployment in `chain/deployment.json` and 15-minute rounds.
 
 ```sh
 npm run rounds:check
@@ -9,14 +9,27 @@ npm run rounds
 
 The first command checks XLM and BTC prices, historical lookups, timestamps, precision, cadence and network without sending transactions. The second runs a separate worker. Keep it running independently of the website. Stop it with Ctrl+C. Each worker generates its own temporary Testnet account in memory and funds it through Friendbot.
 
+## V3 intervals
+
+Set `ORBIT_WORKER_VERSION=3` to target `chain/v3.json`. Set `ORBIT_ROUND_SECONDS` to `300`, `900` (default), `3600` or `86400` for five-minute, quarter-hour, hourly or daily rounds. The worker rejects unsupported combinations at startup. V2 accepts only `900`.
+
+For example, to check the feed and run five-minute XLM and BTC markets on v3:
+
+```sh
+ORBIT_WORKER_VERSION=3 ORBIT_ROUND_SECONDS=300 npm run rounds:check
+ORBIT_WORKER_VERSION=3 ORBIT_ROUND_SECONDS=300 npm run rounds
+```
+
+Each keeper handles one duration. Run a separate `npm run rounds` process per additional duration. Use one escrow process per contract, regardless of duration. The combined `npm run worker` also reads both variables and runs one keeper plus escrow. Its status reports the version and duration. To retain v2 automation while testing v3, leave the v2 process running.
+
 ## Round lifecycle
 
-1. The worker looks up each upcoming UTC quarter-hour by asset and timestamp, creates missing rounds and adds 100 test XLM to each empty pool it creates. A new worker starting less than 90 seconds before a boundary provisions the following boundary.
+1. The worker looks up each upcoming UTC boundary by asset, timestamp and duration, creates missing rounds and adds 100 test XLM to each empty pool it creates. A new worker starting 90 seconds or less before a boundary provisions the following boundary.
 2. At each boundary the worker calls `settle` on the prior round and `start_round` on the new one. Both are permissionless. The contract fetches prices itself from [Reflector's Testnet exchanges feed](https://stellar.expert/explorer/testnet/contract/CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63). USD prices have 14 decimals. A closing price equal to or above the opening price pays YES.
 3. Only positive observations stamped exactly at the boundary qualify. The worker retries during the first five minutes. Without a valid opening, trading stays disabled. Without both prices, the round stays unresolved and each participant can claim a refund 30 minutes after close.
 4. The worker claims its own LP proceeds after settlement or timeout. A restart discovers existing rounds on-chain. The previous ephemeral LP account cannot be reused after the process exits. Each successful on-chain action prints a JSON receipt with its transaction hash, arguments, return value and ledger.
 
-Run `node --import tsx --test rounds/test.ts` for offline scheduling, freshness and lifecycle tests. One pass of the live worker is available through `node --use-env-proxy --import tsx rounds/keeper.ts --once`. This can create and seed markets but will exit before later settlement.
+Run `node --import tsx --test rounds/test.ts rounds/service.test.ts` for offline scheduling, freshness, addressing and lifecycle tests. One pass of the live worker is available through `node --use-env-proxy --import tsx rounds/keeper.ts --once`. This can create and seed markets but will exit before later settlement.
 
 ## Verify the pilot
 
@@ -28,12 +41,14 @@ This read-only check verifies the [round transactions](pilot.json) and queries X
 
 ## Conditional payments
 
-Run `npm run escrow` separately to sponsor settlement of outcome pledges on Testnet. This worker watches the v2 contract's public events, checks the on-chain outcome and deadline, and submits the permissionless `execute` call. The signed pledge fixes the amount and recipient. The worker never receives either party’s key. It uses an ephemeral Testnet account for transaction fees. If the service stops, a user can still release their escrow from the market screen. Restarting discovers pledges still in RPC event history.
+Run `npm run escrow` separately to sponsor settlement of outcome pledges on Testnet. The default worker watches v2. For v3 use `ORBIT_WORKER_VERSION=3 npm run escrow`. The worker scans public events from the selected deployment ledger, checks the on-chain outcome and deadline, and submits the permissionless `execute` call. The signed pledge fixes the amount and recipient. The worker never receives either party’s key. It uses an ephemeral Testnet account for transaction fees. If the service stops, a user can still release their escrow from the market screen. Restarting discovers pledges still in RPC event history.
 
 
 ## Hosted automation
 
-The public frontend is static. A separate, single-replica Railway Function runs [service.ts](service.ts) with sleep disabled, automatic restart and a private HTTP health probe. It does not accept commands over HTTP. The process reports a heartbeat to the service logs every three minutes. A new process rechecks network identity, recent events, and upcoming rounds on the ledger.
+The public pilot workers are paused. The following instructions document the running configuration.
+
+The public frontend is static. A separate, single-replica Railway Function can run [service.ts](service.ts) with sleep disabled, automatic restart and a private HTTP health probe. It does not accept commands over HTTP. The process reports a heartbeat to the service logs every three minutes. A new process rechecks network identity, recent events, and upcoming rounds on the ledger.
 
 To reproduce the deployment, run `npm ci` and `npm run worker:bundle`. Use the contents of `release/worker.ts` as a Railway Function with Bun, one replica, a restart policy of `ON_FAILURE` with up to ten restarts, and health check path `/health`. The bundle pins the SDK version from the lockfile. No account secret, volume, public domain or cron schedule is needed. For a local instance use `PORT=3100 npm run worker`. The read-only probes `/health`, `/ready` and `/status` report liveness, both job states and the last scanned ledger.
 

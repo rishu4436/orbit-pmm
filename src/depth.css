@@ -1,0 +1,497 @@
+.trade .rail {
+  scroll-margin-top: 88px;
+}
+.depthPanel,
+.depthLiquidity,
+.depthSimulation {
+  font-variant-numeric: tabular-nums;
+  container-type: inline-size;
+}
+.depthTop,
+.depthTitle,
+.depthFoot,
+.depthLiquidity h3,
+.depthIntervals,
+.depthTabs,
+.depthPanel .depthTabs.graphChoice {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+}
+.depthTop,
+.depthFoot {
+  justify-content: space-between;
+}
+.depthLiquidity h3 svg {
+  color: var(--muted);
+}
+.depthPanel .depthTabs.graphChoice,
+.depthLiquidity .depthTabs {
+  gap: 2px;
+  background: rgba(255, 255, 255, 0.036);
+  padding: 3px;
+  border-radius: 10px;
+}
+.depthPanel .depthTabs button,
+.depthLiquidity .depthTabs button,
+.depthIntervals button {
+  padding: 6px 10px;
+  border-radius: 7px;
+  font-size: 13px;
+  color: var(--muted);
+  transition:
+    background-color 0.15s,
+    color 0.15s;
+}
+.depthPanel .depthTabs button[aria-pressed='true'],
+.depthLiquidity .depthTabs button[aria-pressed='true'] {
+  background: rgba(255, 255, 255, 0.09);
+  color: #fafafa;
+  box-shadow: 0px 1px 2px #0002;
+}
+.depthPanel .depthTabs button:enabled:hover,
+.depthLiquidity .depthTabs button:hover,
+.depthIntervals button:hover {
+  color: #fff;
+}
+.depthIntervals {
+  gap: 1px;
+}
+.depthIntervals button {
+  padding: 5px 8px;
+  font-size: 12px;
+}
+.depthIntervals button[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--green) 10%, transparent);
+  color: var(--green);
+}
+.depthTitle {
+  margin: 24px 0 0;
+  gap: 12px;
+  align-items: baseline;
+}
+.depthPanel .depthTitle h2 span {
+  margin-left: 8px;
+  color: var(--muted);
+  font-size: 16px;
+  letter-spacing: -0.01em;
+  font-weight: 500;
+}
+.depthTitle strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-weight: 560;
+  font-size: 14px;
+}
+.depthTitle small {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--muted);
+}
+.depthPanel .depthPlot,
+.depthBlank {
+  --scale-width: 68px;
+  margin: 28px 0 0;
+  font-size: 11px;
+  color: var(--green);
+}
+.depthPanel .depthPlot.feedChart {
+  --scale-width: 89px;
+}
+.depthPanel .depthPlot.down {
+  color: var(--red);
+}
+.depthArea,
+.depthTicks {
+  margin-right: var(--scale-width);
+}
+.depthArea {
+  position: relative;
+  cursor: crosshair;
+  touch-action: pan-y;
+  height: 204px;
+  user-select: none;
+}
+.depthArea:focus-visible {
+  outline: 1px solid var(--green);
+  outline-offset: 5px;
+}
+.depthArea > * {
+  position: absolute;
+  pointer-events: none;
+}
+.depthArea > svg {
+  overflow: visible;
+  inset: 0;
+}
+.depthGuide {
+  width: 100%;
+  border-top: 1px dashed rgba(255, 255, 255, 0.095);
+}
+.depthGuide span {
+  position: absolute;
+  top: 0;
+  left: 100%;
+  width: var(--scale-width);
+  text-align: right;
+  transform: translateY(-52%);
+  color: var(--muted);
+  white-space: nowrap;
+}
+.depthTicks {
+  margin-top: 12px;
+  display: flex;
+  gap: 2px;
+  justify-content: space-between;
+  color: var(--muted);
+}
+.depthTicks span:only-child {
+  margin-inline: auto;
+}
+.depthDot {
+  width: 7px;
+  height: 7px;
+  border-radius: 100%;
+  transform: translate(-50%, -50%);
+  background: currentColor;
+  box-shadow: 0 0 0 4px color-mix(in srgb, currentColor 12%, transparent);
+}
+.depthCross {
+  inset-block: 0;
+  border-left: 1px dashed var(--muted);
+}
+.depthTip {
+  display: grid;
+  width: min(144px, 100%);
+  z-index: 1;
+  padding: 8px 11px;
+  gap: 2px;
+  border: 1px solid #ffffff20;
+  background: #171b1ef7;
+  border-radius: 10px;
+  box-shadow: 0 6px 22px #0004;
+}
+.depthTip small {
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--soft);
+}
+.depthTip b {
+  font-size: 13px;
+  font-weight: 580;
+}
+.depthBlank {
+  min-height: 233px;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  background: repeating-linear-gradient(transparent 0 24.6%, var(--line) 25%);
+  font-size: 14px;
+}
+.depthFoot {
+  margin-top: 16px;
+  font-size: 12px;
+  color: var(--muted);
+  gap: 4px 10px;
+}
+.depthFoot.flow span,
+.depthOutcome .depthFoot span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.depthFoot.flow span:before,
+.depthOutcome .depthFoot span:before {
+  content: '';
+  display: block;
+  width: 7px;
+  height: 7px;
+  border-radius: 100%;
+  background: var(--green);
+}
+.depthFoot.flow span:last-child:before {
+  background: var(--red);
+}
+.depthOutcome .depthFoot span:last-child:before {
+  background: #7c878e;
+}
+.depthRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 19% minmax(0, 1fr);
+  gap: 6px;
+  align-items: stretch;
+  font-size: 13px;
+}
+.depthRow + .depthRow {
+  margin-top: 4px;
+}
+.depthHeader {
+  margin: 22px 0 10px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.depthRow > span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.depthHeader span:first-child {
+  justify-content: flex-start;
+  color: var(--green);
+}
+.depthHeader span:last-child {
+  justify-content: flex-end;
+  color: var(--red);
+}
+.depthRow button {
+  position: relative;
+  isolation: isolate;
+  justify-content: space-between;
+  padding: 8px 11px;
+  gap: 4px 10px;
+  border-radius: 5px;
+  overflow: hidden;
+  transition: background 0.2s;
+  background: color-mix(in srgb, currentColor 4%, transparent);
+}
+.depthRow .depthBid {
+  color: var(--green);
+}
+.depthRow .depthAsk {
+  color: var(--red);
+  flex-direction: row-reverse;
+}
+.depthRow button i {
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 0 auto;
+  background: currentColor;
+  opacity: 0.11;
+}
+.depthRow .depthAsk i {
+  inset: 0 auto 0 0;
+}
+.depthRow button:hover,
+.depthRow button[aria-pressed='true'] {
+  background: color-mix(in srgb, currentColor 13%, transparent);
+}
+.depthRow button[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 58%, transparent);
+}
+.depthRow b {
+  font-weight: 580;
+  overflow-wrap: anywhere;
+}
+.depthRow small {
+  color: var(--soft);
+  font-weight: 450;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.depthAmounts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 15px;
+  margin: 22px 0;
+}
+.depthAmounts div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.depthAmounts b {
+  font-weight: 580;
+  font-size: clamp(16px, 3cqw, 22px);
+  letter-spacing: -0.03em;
+  overflow-wrap: anywhere;
+}
+.depthAmounts small,
+.depthOutcome .depthFoot {
+  font-size: 13px;
+  color: var(--muted);
+}
+.depthSplit {
+  background: #7c878e;
+  height: 6px;
+  border-radius: 10px;
+  overflow: hidden;
+  margin-top: 9px;
+}
+.depthSplit i {
+  display: block;
+  height: 100%;
+  background: var(--green);
+}
+.depthOutcome {
+  margin-bottom: 18px;
+}
+.depthOutcome strong {
+  font-size: 13px;
+  font-weight: 550;
+}
+.depthOutcome .depthFoot {
+  margin-top: 9px;
+}
+.depthSimulation details {
+  color: var(--soft);
+  font-size: 13px;
+}
+.depthSimulation summary {
+  padding: 8px 0 3px;
+  cursor: pointer;
+}
+.depthSimulation details summary:hover,
+.ticket .growth summary {
+  color: var(--green);
+}
+.ticket .growth input {
+  accent-color: var(--green);
+}
+.depthSimulation .stat {
+  padding-block: 4px;
+}
+.depthSimulation details .stat {
+  font-size: 12px;
+}
+.depthCompare {
+  margin-top: 10px;
+  background: #ffffff05;
+  padding: 8px 10px;
+  border-radius: 9px;
+}
+.depthCompare > div {
+  display: grid;
+  gap: 4px;
+  grid-template-columns: 1fr 1fr 1fr;
+  text-align: right;
+  padding: 4px 0;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.depthCompare > div:first-child {
+  color: var(--muted);
+}
+.depthCompare > div > *:first-child {
+  text-align: left;
+}
+.depthCompare b {
+  font-weight: 550;
+}
+@container (max-width:500px) {
+  .depthPanel .depthTabs button,
+  .depthLiquidity .depthTabs button {
+    font-size: 12px;
+    padding: 5px 8px;
+  }
+  .depthPanel .depthIntervals button {
+    padding: 5px 7px;
+  }
+  .depthArea {
+    height: 175px;
+  }
+  .depthBlank {
+    min-height: 204px;
+  }
+  .depthRow button {
+    flex-direction: column;
+    gap: 0;
+  }
+  .depthRow button.depthAsk {
+    flex-direction: column;
+  }
+  .depthRow small,
+  .depthOutcome .depthFoot {
+    font-size: 11px;
+  }
+  .depthTitle {
+    margin-top: 16px;
+  }
+}
+@container (max-width:390px) {
+  .depthPanel .depthPlot {
+    --scale-width: 57px;
+    font-size: 10px;
+  }
+  .depthPanel .depthPlot.feedChart {
+    --scale-width: 75px;
+  }
+  .depthTicks span:nth-child(even):not(:last-child) {
+    display: none;
+  }
+  .depthLiquidity .depthTop h3 {
+    display: none;
+  }
+  .depthRow button {
+    padding: 6px;
+  }
+  .depthHeader {
+    font-size: 11px;
+  }
+  .depthFoot {
+    font-size: 11px;
+  }
+  .depthAmounts small {
+    font-size: 12px;
+  }
+  .depthAmounts {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+.depthCash {
+  margin: 18px 0 6px;
+  color: var(--soft);
+  font-size: 14px;
+}
+.depthCash strong {
+  color: var(--green);
+  font-variant-numeric: tabular-nums;
+}
+.depthCash input {
+  margin: 10px 0;
+  width: 100%;
+  accent-color: var(--green);
+  cursor: pointer;
+}
+.depthCash .quick {
+  margin-bottom: 10px;
+}
+.depthCash .quick button[aria-pressed='true'] {
+  color: var(--green);
+  background: color-mix(in srgb, var(--green) 11%, transparent);
+}
+.ticket .growth summary,
+.depthSimulation details summary {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  list-style: none;
+  font-weight: 500;
+}
+.ticket .growth summary::-webkit-details-marker,
+.depthSimulation summary::-webkit-details-marker {
+  display: none;
+}
+.ticket .growth summary:before,
+.depthSimulation summary:before {
+  content: '';
+  flex: none;
+  width: 5px;
+  height: 5px;
+  margin-left: 2px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(-45deg);
+}
+.ticket .growth[open] summary:before,
+.depthSimulation details[open] summary:before {
+  transform: rotate(45deg);
+}
+.depthSimulation summary strong {
+  margin-left: auto;
+  font-weight: 550;
+  color: #fafafa;
+}

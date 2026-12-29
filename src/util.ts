@@ -20,10 +20,12 @@ export const now = () => Math.floor(Date.now() / 1000)
 export const short = (s: string) => (s.length > 16 ? s.slice(0, 5) + '…' + s.slice(-5) : s)
 export const key = (p: { id: number; version: number }) => p.version + '/' + p.id
 export const route = (p: { id: number; version: number }) => '#market/' + key(p)
+export const roundLabel = (m: Market) =>
+  ({ 300: '5 min', 900: '15 min', 3600: '1 hour', 86400: '1 day' })[m.closes - m.opens] ?? 'Round'
 export const phase = (m: Market, t: number) =>
   m.result
     ? 'Resolved'
-    : t >= m.deadline
+    : m.invalid || t >= m.deadline
       ? 'Refund'
       : t >= m.closes
         ? 'Closed'
@@ -37,7 +39,7 @@ export const phase = (m: Market, t: number) =>
 export function claimDue(m: Market, p: Position | undefined, t: number) {
   if (!p || p.claimed) return 0
   if (m.result) return m.result === 'yes' ? p.yes : p.no
-  return t >= m.deadline ? (p.refundable ?? p.deposited + p.seeded) : 0
+  return m.invalid || t >= m.deadline ? (p.refundable ?? p.deposited + p.seeded) : 0
 }
 export function roundWindow(m: Market) {
   const clock = (t: number) =>
@@ -60,6 +62,15 @@ export const timeLeft = (m: Market, t: number) => {
   return s
 }
 export const actNames: Record<string, string> = {
+  partial: 'Partial sale',
+  order: 'Limit placed',
+  filled: 'Limit filled',
+  cancelled: 'Limit refunded',
+  comment: 'Comment',
+  propose: 'Proposal',
+  dispute: 'Challenge',
+  ruling: 'Ruling',
+  invalid: 'Invalid result',
   buy: 'Prediction',
   seed: 'Liquidity',
   create: 'Market created',
@@ -115,6 +126,24 @@ export function actionTitle(a: Action) {
       return 'Create market'
     case 'buy':
       return 'Buy ' + (a.yes ? 'Yes' : 'No')
+    case 'interval':
+      return 'Schedule round'
+    case 'limit':
+      return 'Place ' + (a.yes ? 'Yes' : 'No') + ' limit order'
+    case 'propose':
+      return 'Propose outcome'
+    case 'adjudicate':
+      return 'Rule on dispute'
+    case 'dispute':
+      return 'Challenge outcome'
+    case 'comment':
+      return 'Post public comment'
+    case 'finalize':
+      return 'Finalize result'
+    case 'fill_order':
+      return 'Fill limit order'
+    case 'cancel_order':
+      return 'Refund limit order'
     case 'seed':
       return 'Add liquidity'
     case 'claim':
@@ -156,8 +185,6 @@ export function visibleMarkets(
     .filter((m) => {
       const status = phase(m, t)
       if (filter === 'Saved' && !bookmarks.includes(key(m))) return false
-      if (filter === '15 min' && (!m.oracle || !['Open', 'Seeding', 'Awaiting price'].includes(status)))
-        return false
       if (filter === 'Live' && status !== 'Open') return false
       if (filter === 'Upcoming' && status !== 'Seeding') return false
       if (filter === 'Ended' && !['Closed', 'Resolved', 'Refund', 'Unfunded'].includes(status))
@@ -182,6 +209,7 @@ export function visibleMarkets(
             : 4
       return (
         order(a) - order(b) ||
+        (order(a) === 4 ? b.closes - a.closes : 0) ||
         (a.oracle || b.oracle ? a.opens - b.opens : b.reserve - a.reserve) ||
         a.id - b.id
       )

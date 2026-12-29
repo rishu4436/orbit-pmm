@@ -399,3 +399,307 @@ fn timing_and_payout_limits() {
     assert!(c.try_claim(&a, &w.alice).is_err());
     assert_eq!(c.claim(&a, &w.lp), 201 * X);
 }
+
+impl World {
+    fn text(&self, s: &str) -> String {
+        String::from_str(&self.e, s)
+    }
+
+    fn reviewed(&self, questions: &[&str]) -> u32 {
+        let mut labels = soroban_sdk::Vec::new(&self.e);
+        for q in questions {
+            labels.push_back(self.text(q));
+        }
+        let c = self.c();
+        let first = c.create_reviewed(
+            &self.lp,
+            &labels,
+            &self.text("Official scorecard"),
+            &self.text("Use final results"),
+            &self.bob,
+            &60,
+            &100,
+            &500,
+            &800,
+        );
+        for id in first..first + labels.len() {
+            c.seed(&id, &self.lp, &(200 * X));
+        }
+        first
+    }
+}
+
+#[test]
+fn reviewed_binary_requires_evidence_and_full_objection_window() {
+    let w = World::new();
+    let c = w.c();
+    let legacy = w.market();
+    assert!(c.review(&legacy).is_none());
+    let id = w.reviewed(&["Did the home team win?"]);
+    let proof = w.text("Final score 1–2");
+    assert!(c.try_propose(&id, &2, &proof).is_err());
+    w.e.ledger().set_timestamp(500);
+    assert!(c.try_resolve(&id, &true).is_err());
+    assert!(c.try_propose(&legacy, &2, &proof).is_err());
+    assert!(c.try_propose(&id, &3, &proof).is_err());
+    assert!(c.try_propose(&id, &2, &w.text(" ")).is_err());
+    assert!(c.try_finalize(&id).is_err());
+    c.propose(&id, &2, &proof);
+    assert_eq!(w.e.auths()[0].0, w.lp);
+    let r = c.review(&id).unwrap();
+    assert_eq!(r.until, 560);
+    assert_eq!(r.evidence, proof);
+    assert!(c.try_propose(&id, &1, &proof).is_err());
+    assert!(c.try_adjudicate(&id, &1, &proof).is_err());
+    assert!(c.try_dispute(&id, &w.bob, &proof).is_err());
+    assert!(c.try_dispute(&id, &w.lp, &proof).is_err());
+    w.e.ledger().set_timestamp(559);
+    assert!(c.try_finalize(&id).is_err());
+    w.e.ledger().set_timestamp(560);
+    assert!(c.try_dispute(&id, &w.alice, &proof).is_err());
+    c.finalize(&id);
+    assert!(w.e.auths().is_empty());
+    assert_eq!(c.market(&id).result, 2);
+    assert!(c.try_finalize(&id).is_err());
+}
+
+#[test]
+fn reviewed_group_has_one_independently_adjudicated_winner() {
+    let w = World::new();
+    let c = w.c();
+    let first = w.reviewed(&["Team A", "Team B", "Team C", "Team D", "Team E", "Team F"]);
+    let last = first + 5;
+    assert_eq!(c.review(&last).unwrap().first, first);
+    let reason = w.text("Score corrected");
+    w.e.ledger().set_timestamp(500);
+    assert!(c.try_resolve(&last, &false).is_err());
+    c.propose(&last, &6, &w.text("Preliminary score"));
+    c.dispute(&first, &w.alice, &reason);
+    assert_eq!(w.e.auths()[0].0, w.alice);
+    assert!(c.try_dispute(&last, &w.alice, &reason).is_err());
+    w.e.ledger().set_timestamp(600);
+    assert!(c.try_finalize(&last).is_err());
+    assert!(c.try_adjudicate(&last, &7, &reason).is_err());
+    c.adjudicate(&(first + 1), &3, &reason);
+    assert_eq!(w.e.auths()[0].0, w.bob);
+    for i in 0..6 {
+        assert_eq!(c.market(&(first + i)).result, if i == 2 { 1 } else { 2 });
+    }
+    let review = c.review(&last).unwrap();
+    assert_eq!(review.ruling, reason);
+    assert_eq!(review.choice, 3);
+    assert!(c.try_adjudicate(&first, &6, &reason).is_err());
+    assert!(c.try_propose(&last, &1, &reason).is_err());
+}
+
+#[test]
+fn invalid_refunds_all_legs_vault_and_pledges_immediately() {
+    let w = World::new();
+    let c = w.c();
+    let id = w.reviewed(&["East", "West"]);
+    c.fund_vault(&id, &w.lp, &(100 * X));
+    c.pledge(&id, &w.alice, &false, &w.bob, &(2 * X));
+    w.e.ledger().set_timestamp(100);
+    c.buy(&id, &w.alice, &true, &(30 * X), &1);
+    let bid = c.sell_part(&id, &w.alice, &2500, &1);
+    w.e.ledger().set_timestamp(500);
+    c.propose(&id, &0, &w.text("Cancelled"));
+    w.e.ledger().set_timestamp(560);
+    c.finalize(&(id + 1));
+    assert_eq!(c.market(&id).result, 3);
+    assert_eq!(c.market(&(id + 1)).result, 3);
+    let before = w.balance(&w.alice);
+    c.execute(&id, &w.alice);
+    assert_eq!(w.balance(&w.alice), before + 2 * X);
+    assert_eq!(c.collect(&id, &w.lp), 100 * X + 75 * X / 10 - bid);
+    assert_eq!(c.claim(&id, &w.alice), 225 * X / 10);
+    assert_eq!(c.claim(&id, &w.lp), 200 * X);
+    assert_eq!(c.claim(&(id + 1), &w.lp), 200 * X);
+    assert_eq!(w.balance(&w.orbit), 0);
+}
+
+#[test]
+fn disputed_market_times_out_if_arbiter_is_absent() {
+    let w = World::new();
+    let c = w.c();
+    let id = w.reviewed(&["Verified by Friday?"]);
+    let late = w.reviewed(&["Second round?"]);
+    let reason = w.text("Source not available");
+    w.e.ledger().set_timestamp(500);
+    c.propose(&id, &1, &reason);
+    c.dispute(&id, &w.alice, &reason);
+    w.e.ledger().set_timestamp(740);
+    assert!(c.try_propose(&late, &1, &reason).is_err());
+    assert!(c.try_claim(&id, &w.lp).is_err());
+    w.e.ledger().set_timestamp(800);
+    assert!(c.try_adjudicate(&id, &2, &reason).is_err());
+    assert_eq!(c.claim(&id, &w.lp), 200 * X);
+    assert_eq!(c.claim(&late, &w.lp), 200 * X);
+}
+
+#[test]
+fn reviewed_creation_rejects_duplicates_short_windows_and_shared_signers() {
+    let w = World::new();
+    let c = w.c();
+    let q = w.text("Election");
+    let make = |questions: &soroban_sdk::Vec<String>, arbiter: &Address, window: u64| {
+        c.try_create_reviewed(&w.lp, questions, &q, &q, arbiter, &window, &100, &500, &800)
+    };
+    let single = soroban_sdk::vec![&w.e, q.clone()];
+    assert!(make(&single, &w.lp, 60).is_err());
+    assert!(make(&single, &w.alice, 59).is_err());
+    assert!(make(&single, &w.alice, 300).is_err());
+    assert!(make(&soroban_sdk::vec![&w.e, q.clone(), q.clone()], &w.alice, 60).is_err());
+    assert!(make(&soroban_sdk::Vec::new(&w.e), &w.alice, 60).is_err());
+    assert_eq!(c.count(), 0);
+}
+
+#[test]
+fn escrowed_order_fills_once_when_opposing_flow_lifts_quote() {
+    let w = World::new();
+    let c = w.c();
+    let id = w.market();
+    w.e.ledger().set_timestamp(100);
+    let payer = w.balance(&w.alice);
+    let min_face = c.quote(&id, &true, &(10 * X)) + X;
+    let n = c.place_order(&id, &w.alice, &true, &(10 * X), &min_face, &500);
+    assert_eq!(w.balance(&w.alice), payer - 10 * X);
+    assert_eq!(c.market(&id).reserve, 200 * X);
+    assert_eq!(c.order_count(&id), 1);
+    assert!(c.try_fill_order(&id, &n).is_err());
+    assert_eq!(c.position(&id, &w.alice).deposited, 0);
+    assert_eq!(c.order(&id, &n).unwrap().status, 0);
+    c.buy(&id, &w.bob, &false, &(40 * X), &0);
+    let quote = c.quote(&id, &true, &(10 * X));
+    assert!(quote >= min_face);
+    assert_eq!(c.fill_order(&id, &n), quote);
+    assert!(w.e.auths().is_empty());
+    assert_eq!(c.order(&id, &n).unwrap().status, 1);
+    assert_eq!(c.position(&id, &w.alice).yes_face, quote);
+    assert_eq!(w.balance(&w.alice), payer - 10 * X);
+    assert_eq!(w.balance(&w.orbit), c.market(&id).reserve);
+    assert!(c.try_fill_order(&id, &n).is_err());
+    assert!(c.try_cancel_order(&id, &n).is_err());
+}
+
+#[test]
+fn canceled_and_expired_orders_return_only_to_the_owner() {
+    let w = World::new();
+    let c = w.c();
+    let id = w.market();
+    w.e.ledger().set_timestamp(100);
+    let payer = w.balance(&w.alice);
+    assert!(c
+        .try_place_order(&id, &w.alice, &true, &X, &1, &501)
+        .is_err());
+    assert!(c
+        .try_place_order(&id, &w.alice, &true, &X, &1, &100)
+        .is_err());
+    let first = c.place_order(&id, &w.alice, &true, &X, &1, &400);
+    let next = c.place_order(&id, &w.alice, &false, &(3 * X), &1, &400);
+    assert_eq!(c.cancel_order(&id, &first), X);
+    assert_eq!(w.e.auths()[0].0, w.alice);
+    assert!(c.try_cancel_order(&id, &first).is_err());
+    w.e.ledger().set_timestamp(400);
+    assert!(c.try_fill_order(&id, &next).is_err());
+    assert_eq!(c.cancel_order(&id, &next), 3 * X);
+    assert!(w.e.auths().is_empty());
+    assert_eq!(c.order(&id, &next).unwrap().status, 2);
+    assert_eq!(w.balance(&w.alice), payer);
+    assert_eq!(w.balance(&w.orbit), 200 * X);
+}
+
+#[test]
+fn partial_sale_retains_other_claims_liquidity_and_refund_basis() {
+    let w = World::new();
+    let c = w.c();
+    let id = w.market();
+    c.seed(&id, &w.alice, &(10 * X));
+    c.fund_vault(&id, &w.lp, &(200 * X));
+    w.e.ledger().set_timestamp(100);
+    c.buy(&id, &w.alice, &false, &(20 * X), &0);
+    c.buy(&id, &w.bob, &true, &(40 * X), &0);
+    c.buy(&id, &w.bob, &false, &(100 * X), &0);
+    let p = c.position(&id, &w.alice);
+    let other = c.position(&id, &w.bob);
+    assert!(c.try_partial_quote(&id, &w.alice, &0).is_err());
+    assert!(c.try_sell_part(&id, &w.alice, &10_001, &1).is_err());
+    let bid = c.partial_quote(&id, &w.alice, &3333);
+    assert!(bid > 0);
+    assert!(c.try_sell_part(&id, &w.alice, &3333, &(bid + 1)).is_err());
+    let balance = w.balance(&w.alice);
+    assert_eq!(c.sell_part(&id, &w.alice, &3333, &bid), bid);
+    assert_eq!(w.balance(&w.alice), balance + bid);
+    let updated = c.position(&id, &w.alice);
+    assert_eq!(updated.deposited, p.deposited - p.deposited * 3333 / 10_000);
+    assert_eq!(
+        updated.initial_no,
+        p.initial_no - p.initial_no * 3333 / 10_000
+    );
+    assert_eq!(updated.seeded, p.seeded);
+    assert!(updated.no_face < p.no_face && updated.no_face > 0);
+    assert_eq!(c.position(&id, &w.bob).yes_face, other.yes_face);
+    assert_eq!(
+        c.partial_quote(&id, &w.alice, &10_000),
+        c.cash_quote(&id, &w.alice)
+    );
+    w.e.ledger().set_timestamp(500);
+    c.resolve(&id, &false);
+    assert_eq!(c.claim(&id, &w.alice), updated.if_no);
+    c.claim(&id, &w.bob);
+    c.claim(&id, &w.lp);
+    c.collect(&id, &w.lp);
+    assert!(w.balance(&w.orbit) <= 4);
+}
+
+#[test]
+fn intervals_share_only_the_fifteen_minute_legacy_key() {
+    let w = World::new();
+    let c = w.c();
+    let xlm = symbol_short!("XLM");
+    let start = 86400;
+    for seconds in [300, 900, 3600, 86400] {
+        let id = c.create_interval(&xlm, &start, &seconds);
+        assert_eq!(c.interval_id(&xlm, &start, &seconds), id);
+        assert_eq!(c.market(&id).closes, start + seconds);
+        assert!(c.try_create_interval(&xlm, &start, &seconds).is_err());
+        if seconds == 900 {
+            assert_eq!(c.round_id(&xlm, &start), id);
+            assert!(c.try_create_round(&xlm, &start).is_err());
+        }
+    }
+    assert!(c.try_create_interval(&xlm, &start, &0).is_err());
+    assert!(c.try_create_interval(&xlm, &start, &600).is_err());
+    assert!(c.try_create_interval(&xlm, &(start + 1), &300).is_err());
+    assert!(c
+        .try_create_interval(&symbol_short!("SOL"), &start, &300)
+        .is_err());
+    let id = c.interval_id(&xlm, &start, &300);
+    c.seed(&id, &w.lp, &(100 * X));
+    w.e.ledger().set_timestamp(start);
+    c.start_round(&id);
+    c.buy(&id, &w.alice, &true, &X, &1);
+    w.e.ledger().set_timestamp(start + 300);
+    c.settle(&id);
+    assert_eq!(c.market(&id).result, 1);
+}
+#[test]
+fn public_comment_publishes_the_authenticated_address_and_text() {
+    use soroban_sdk::{testutils::Events as _, Event};
+    let w = World::new();
+    let c = w.c();
+    let id = w.market();
+    assert!(c.try_comment(&id, &w.alice, &w.text("  ")).is_err());
+    assert!(c
+        .try_comment(&id, &w.alice, &w.text(&"a".repeat(281)))
+        .is_err());
+    let text = w.text("Which exchange supplies the closing price?");
+    c.comment(&id, &w.alice, &text);
+    assert_eq!(w.e.auths()[0].0, w.alice);
+    let expected = Comment {
+        id,
+        user: w.alice.clone(),
+        text,
+    };
+    assert_eq!(w.e.events().all(), [expected.to_xdr(&w.e, &w.orbit)]);
+}

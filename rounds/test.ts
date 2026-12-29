@@ -48,3 +48,33 @@ test('new and past rounds cannot be confused, replayed or settled without an ope
   assert.equal(observationAction(active, t + 2 * PERIOD), undefined)
   assert.equal(observationAction({ ...active, result: 1 }, t + PERIOD), undefined)
 })
+
+test('v3 calendars use aligned UTC boundaries and a common 300-second oracle window', () => {
+  const day = Math.floor(t / 86400) * 86400
+  for (const period of [300, 900, 3600, 86400] as const) {
+    for (const elapsed of [
+      0,
+      1,
+      period - 91,
+      period - 90,
+      period - 1,
+      period,
+      period + 299,
+      period + 300,
+      7 * 86400 + 452,
+    ]) {
+      const now = day + elapsed
+      const plan = schedule(now, period)
+      assert.equal(plan.boundary, Math.floor(now / period) * period)
+      assert.equal(plan.next % period, 0)
+      assert.ok(plan.next > now + 90 && plan.next <= now + period + 90)
+      assert.equal(plan.inWindow, now - plan.boundary < 300)
+      assert.ok(plan.sleep > 0 && now + plan.sleep <= plan.boundary + period)
+    }
+    const observation = { price: 123n, timestamp: BigInt(day + period) }
+    assert.ok(eligible(observation, day + period, day + period + 299, period))
+    assert.ok(!eligible(observation, day + period, day + period + 300, period))
+    if (period !== 300)
+      assert.ok(!eligible({ ...observation, timestamp: BigInt(day + 300) }, day + 300, day + 300, period))
+  }
+})

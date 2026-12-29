@@ -1,14 +1,23 @@
+import deployment from '../chain/v3.json'
 import { Contract, rpc, scValToNative, xdr, type Transaction } from '@stellar/stellar-sdk'
-import deployment from '../chain/deployment.json'
+import type { Version } from './model'
 import archive from '../chain/snapshot.json'
 import type { Action, Activity, Market, Position, Quote, Receipt, Snapshot, Wallet } from './model'
-import { fetchEntries, history, mergeActivity, toMarket } from './feed'
-import { build, read, sc, server, retry, submit, v1, xlm } from './ledger'
+import {
+  contractId,
+  archived,
+  attachBook,
+  fetchEntries,
+  history,
+  mergeActivity,
+  toMarket,
+} from './feed'
+import { build, read, sc, server, retry, submit, xlm } from './ledger'
 import { sign } from './wallet'
 export { connect, restore, disconnect } from './wallet'
 
-export const contractId = (version: 1 | 2) => (version === 2 ? deployment.contractId : v1)
-const versions: Array<1 | 2> = deployment.contractId ? [2, 1] : [1]
+export { contractId }
+const versions: Version[] = [3, 2, 1]
 const contract = contractId(versions[0])
 const initial: Snapshot = archive as Snapshot
 const messages = [
@@ -35,7 +44,11 @@ const messages = [
   'A treasury pledge already exists.',
   'The oracle observation is unavailable.',
   'This market already exists.',
-  'Enter a valid Stellar address.',
+  'Enter a valid Stellar address distinct from the other role.',
+  'Select a listed outcome or mark this market invalid.',
+  'Enter valid text within the byte limit.',
+  'The order is no longer open. Refresh the market.',
+  'This review window is closed or a decision already exists.',
 ]
 function humanize(error: unknown) {
   const text = error instanceof Error ? error.message : String(error)
@@ -50,8 +63,7 @@ function humanize(error: unknown) {
 // or oracle prices. Never cache wallet-specific escrow data on a public market.
 const completed = new Map<string, Market>()
 for (const m of initial.markets) {
-  if (m.result && (m.version === 1 || initial.contract === contract))
-    completed.set(m.version + '/' + m.id, m)
+  if (m.result && archived(m.version)) completed.set(m.version + '/' + m.id, m)
 }
 let lastWallet: WalletIndex | undefined
 type Holding = {
@@ -66,10 +78,10 @@ type Holding = {
   claimed: boolean
 }
 type WalletIndex = { address: string; empty: Set<string> }
-async function loadMarkets(version: 1 | 2, now: number, index?: WalletIndex) {
+async function loadMarkets(version: Version, now: number, index?: WalletIndex) {
   const chain = new Contract(contractId(version))
   const n = await read(chain.contractId(), 'count').catch((err) => {
-    if (version === 1 && deployment.contractId) return 0
+    if (version === 1) return 0
     throw err
   })
   const tasks = []
@@ -79,11 +91,11 @@ async function loadMarkets(version: 1 | 2, now: number, index?: WalletIndex) {
   for (let id = 1; id <= n; id++) {
     const key = version + '/' + id
     const frozen = completed.get(key)
-    if (frozen) markets.set(id, frozen)
+    if (frozen) markets.set(id, { ...frozen })
     else tasks.push({ name: 'Market', id })
     if (index && !index.empty.has(key)) {
-      tasks.push({ name: version === 2 ? 'Account' : 'Holding', id, account: index.address })
-      if (version === 2) tasks.push({ name: 'Action', id, account: index.address })
+      tasks.push({ name: version >= 2 ? 'Account' : 'Holding', id, account: index.address })
+      if (version >= 2) tasks.push({ name: 'Action', id, account: index.address })
     }
   }
   await fetchEntries(chain, tasks, (tag, id, item) => {
@@ -103,12 +115,19 @@ async function loadMarkets(version: 1 | 2, now: number, index?: WalletIndex) {
     const m = markets.get(id)
     if (!m) continue
     const key = version + '/' + id
-    if (m.result || now >= m.deadline) completed.set(key, m)
+    if (m.result || m.invalid || now >= m.deadline) completed.set(key, m)
     // New positions and pledges cannot appear after trading closes. Check
     // positive entries again for claims, vault collection and escrow release.
     if (index && now >= m.closes && !owned.has(id) && !escrows.has(id)) index.empty.add(key)
-    list.push(escrows.has(id) ? { ...m, treasury: escrows.get(id) } : m)
+    list.push(m)
   }
+  if (version === 3)
+    await attachBook(
+      chain,
+      list.filter(
+        (m) => !completed.has(m.version + '/' + m.id) || !m.orders || m.orders.some((o) => !o.status),
+      ),
+    )
   const positions: Position[] = []
   if (index) {
     const held = list.filter((m) => owned.has(m.id))
@@ -119,7 +138,10 @@ async function loadMarkets(version: 1 | 2, now: number, index?: WalletIndex) {
       for (const p of found) if (p) positions.push(p)
     }
   }
-  return { markets: list, positions }
+  return {
+    markets: list.map((m) => (escrows.has(m.id) ? { ...m, treasury: escrows.get(m.id) } : m)),
+    positions,
+  }
 }
 
 // Same two integer floors as position() in the v2 Soroban contract. Reuse
@@ -136,6 +158,8 @@ export function positionFromHolding(m: Market, h: Holding): Position {
   return {
     id: m.id,
     version: m.version,
+    yesUnits: h.y.toString(),
+    noUnits: h.n.toString(),
     yes: payout(h.y, m.yesFace, m.yesUnits),
     no: payout(h.n, m.noFace, m.noUnits),
     seeded: xlm(h.seeded),
@@ -156,7 +180,7 @@ async function loadPosition(
   now: number,
 ): Promise<Position | undefined> {
   const { version, id } = m
-  if (version === 2) {
+  if (version >= 2) {
     if (!h.deposited && !h.seeded && !h.vault && !h.y && !h.n && !h.claimed) return
     const p = positionFromHolding(m, h)
     if (h.deposited > 0n && !h.claimed && now >= m.opens && now < m.closes) {
@@ -195,10 +219,10 @@ async function balance(address: string) {
   return entries.length ? xlm(BigInt(entries[0].val.account().balance().toString())) : 0
 }
 
-const cachedActivity = new Map<1 | 2, Activity[]>()
-const cursors = new Map<1 | 2, number>()
+const cachedActivity = new Map<Version, Activity[]>()
+const cursors = new Map<Version, number>()
 for (const v of versions) {
-  if (v === 1 || initial.contract === contract) {
+  if (archived(v)) {
     const saved = initial.activity.filter((a) => a.version === v)
     if (saved.length) {
       cachedActivity.set(v, saved)
@@ -246,6 +270,7 @@ export async function snapshot(address?: string): Promise<Snapshot> {
       balance: funds,
       ledger: current.latestLedger,
       contract,
+      contracts: Object.fromEntries(versions.map((v) => [v, contractId(v)])),
       source: 'live',
     }
   } catch {
@@ -257,7 +282,7 @@ type ReleaseAction =
   | Extract<Action, { type: 'seed' | 'vault' | 'take' | 'cashout' }>
 async function release(a: ReleaseAction, wallet: Wallet) {
   const p = await read(
-    deployment.contractId,
+    contractId(a.version),
     'preview',
     sc.id(a.id),
     sc.address(wallet.address),
@@ -274,7 +299,54 @@ async function operation(a: Action, wallet: Wallet, lock?: number) {
   if (a.version === 1 && !['create', 'resolve', 'seed', 'buy', 'claim'].includes(a.type))
     throw Error('This feature requires an Orbit v2 market.')
   switch (a.type) {
+    case 'interval':
+      return chain.call(
+        'create_interval',
+        xdr.ScVal.scvSymbol(a.asset),
+        sc.time(a.opens),
+        sc.time(a.seconds),
+      )
+    case 'comment':
+    case 'dispute':
+      return chain.call(a.type, id, user, sc.text(a.text))
+    case 'propose':
+    case 'adjudicate':
+      return chain.call(a.type, id, sc.id(a.choice), sc.text(a.text))
+    case 'finalize':
+      return chain.call('finalize', id)
+    case 'limit':
+      return chain.call(
+        'place_order',
+        id,
+        user,
+        sc.side(a.yes),
+        sc.money(a.amount),
+        sc.money(a.min),
+        sc.time(a.expires),
+      )
+    case 'fill_order':
+    case 'cancel_order':
+      return chain.call(a.type, id, sc.id(a.num))
     case 'create': {
+      if (a.version === 3) {
+        if (!a.rules || !a.source || !a.arbiter || !a.window)
+          throw Error('Complete the market resolution rules.')
+        await server.getAccount(a.arbiter).catch(() => {
+          throw Error('The adjudicator must be an active Stellar Testnet account.')
+        })
+        return chain.call(
+          'create_reviewed',
+          user,
+          xdr.ScVal.scvVec((a.options ?? [a.question]).map(sc.text)),
+          sc.text(a.source),
+          sc.text(a.rules),
+          sc.address(a.arbiter),
+          sc.time(a.window),
+          sc.time(a.opens),
+          sc.time(a.closes),
+          sc.time(a.deadline),
+        )
+      }
       const args = [user, sc.text(a.question), sc.time(a.opens), sc.time(a.closes), sc.time(a.deadline)]
       if (a.version === 1)
         return chain.call(
@@ -306,6 +378,10 @@ async function operation(a: Action, wallet: Wallet, lock?: number) {
       })
       return chain.call('pledge', id, user, sc.side(a.yes), sc.address(a.recipient), sc.money(a.amount))
     case 'cashout': {
+      if (a.version === 3 && a.bps != null && a.bps !== 10000) {
+        if (!a.min) throw Error(messages[18])
+        return chain.call('sell_part', id, user, sc.id(a.bps), sc.money(a.min))
+      }
       const minimum = a.min ?? xlm(await read(contract, 'cash_quote', id, user))
       if (!minimum) throw Error(messages[18])
       return chain.call('cashout', id, user, sc.money(minimum))
@@ -338,7 +414,11 @@ export async function quote(a: Action, wallet?: Wallet): Promise<Quote> {
       return { payout: xlm(await read(cid, 'quote', id, sc.side(a.yes), sc.money(a.amount))) }
     if (!wallet) throw Error('Connect a wallet to preview this action.')
     if (a.type === 'cashout') {
-      const cash = xlm(await read(cid, 'cash_quote', id, sc.address(wallet.address)))
+      const cash = xlm(
+        a.version === 3 && a.bps != null && a.bps !== 10000
+          ? await read(cid, 'partial_quote', id, sc.address(wallet.address), sc.id(a.bps))
+          : await read(cid, 'cash_quote', id, sc.address(wallet.address)),
+      )
       return { payout: cash, cash, eligible: cash > 0 }
     }
     if (a.type === 'take' || a.type === 'reuse' || a.type === 'switch') {
@@ -375,7 +455,10 @@ export async function send(a: Action, wallet: Wallet): Promise<Receipt> {
     const tx = build(await server.getAccount(wallet.address), op)
     const prepared: Transaction = await retry(() => server.prepareTransaction(tx))
     const result = await submit(await sign(prepared, wallet))
-    return { hash: result.hash, marketId: a.type === 'create' ? Number(result.value) : a.id }
+    return {
+      hash: result.hash,
+      marketId: a.type === 'create' || a.type === 'interval' ? Number(result.value) : a.id,
+    }
   } catch (e) {
     throw humanize(e)
   }

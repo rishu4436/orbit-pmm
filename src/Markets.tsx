@@ -1,60 +1,44 @@
-import { useState, useEffect } from 'react'
+import { useMemo, useState, useEffect } from 'react'
 import {
-  ArrowDown,
   ArrowRight,
-  ArrowUpRight,
   Bookmark,
   ChevronDown,
   Clock3,
   Flame,
   Layers,
   LayoutGrid,
-  Play,
   Plus,
   Search,
   SlidersHorizontal,
   Timer,
   X,
 } from 'lucide-react'
-import { Chart, Token, Stellar, Dialog } from './visual'
+import { Chart, Token, Dialog } from './visual'
 import { series, fmt, phase, route, timeLeft, key, visibleMarkets, roundWindow } from './util'
 import type { Market, Snapshot } from './model'
 
-export function Hero({ guide, explore }: { guide: () => void; explore: () => void }) {
+import { categories, category, marketStats, ranked, title } from './discovery'
+import { roundLabel } from './util'
+import { Clapperboard, Trophy, Landmark, Cpu, TrendingUp, Radio } from 'lucide-react'
+
+export function SymbolMark({ m }: { m: Market }) {
+  const tag = category(m)
+  const glyph = { Technology: Cpu, Sports: Trophy, Politics: Landmark, Entertainment: Clapperboard }[
+    tag
+  ]
+  const Glyph = glyph ?? Radio
+  if (!glyph) return <Token asset={m.asset} size={37} />
   return (
-    <section className="hero wrap">
-      <div className="planet">
-        <img src="/ring.webp" fetchPriority="high" alt="" />
-      </div>
-      <div className="intro">
-        <div className="overline">
-          <Stellar size={17} /> Powered by Stellar
-        </div>
-        <h1>
-          Predict the future.
-          <br />
-          <span>Keep your upside.</span>
-        </h1>
-        <p>Lock in your minimum winning payout and watch it grow as others trade the opposite side.</p>
-        <div className="row calls">
-          <button className="primary" onClick={explore}>
-            Explore markets <ArrowDown size={17} />
-          </button>
-          <button className="watch" onClick={guide}>
-            <i>
-              <Play size={11} fill="currentColor" />
-            </i>
-            How it works
-          </button>
-        </div>
-      </div>
-    </section>
+    <div className={'categoryMark ' + tag}>
+      <Glyph size={20} />
+    </div>
   )
 }
 const tabs = [
   ['All markets', LayoutGrid],
+  ['Trending', TrendingUp],
   ['Live', Flame],
-  ['15 min', Timer],
+  ['Rounds', Timer],
   ['Saved', Bookmark],
 ] as const
 export function Book({ active, onClick }: { active: boolean; onClick: () => void }) {
@@ -75,11 +59,13 @@ function Card({
   t,
   active,
   save,
+  volume,
 }: {
   m: Market
   s: Snapshot
   t: number
   active: boolean
+  volume: number
   save: () => void
 }) {
   const live = phase(m, t) === 'Open'
@@ -87,10 +73,18 @@ function Card({
   return (
     <article className="marketCard">
       <div className="row cardTop">
-        <Token asset={m.asset} />
+        <SymbolMark m={m} />
         <h3>
+          <small className="cardKicker">
+            {m.oracle
+              ? roundLabel(m) + ' · Reflector'
+              : m.question.startsWith('[Demo]')
+                ? 'Testnet example'
+                : category(m)}{' '}
+            {m.review && m.review.count > 1 ? ' · ' + m.review.count + ' outcomes' : ''} {live && <i />}
+          </small>
           <a href={route(m)} className="cover">
-            {m.question}
+            {title(m)}
           </a>
           {m.oracle && <small className="roundWindow">{roundWindow(m)}</small>}
         </h3>
@@ -98,8 +92,8 @@ function Card({
       </div>
       <div className="oddsline">
         <div>
-          <strong>{m.result ? m.result.toUpperCase() : y + '%'}</strong>
-          <small>{m.result ? 'Won' : 'Yes'}</small>
+          <strong>{m.invalid ? 'Void' : m.result ? m.result.toUpperCase() : y + '%'}</strong>
+          <small>{m.invalid ? 'Refund' : m.result ? 'Won' : 'Yes'}</small>
         </div>
         <div className={m.yesPct >= 50 ? 'green' : 'red'}>
           <Chart values={series(m, s.activity)} />
@@ -108,10 +102,10 @@ function Card({
       {live ? (
         <div className="pair">
           <a href={route(m) + '/yes'} className="yes">
-            Yes <ArrowUpRight size={16} />
+            Yes <b>{y}%</b>
           </a>
           <a href={route(m) + '/no'} className="no">
-            No <ArrowUpRight size={16} style={{ transform: 'rotate(90deg)' }} />
+            No <b>{100 - y}%</b>
           </a>
         </div>
       ) : (
@@ -123,9 +117,9 @@ function Card({
       <div className="line cardFoot">
         <span>
           <Layers />
-          {fmt(m.reserve, 1)} XLM
+          {fmt(volume, 1)} XLM vol.
         </span>
-        {m.oracle && <b>15 min</b>}
+        {m.version === 3 && <b>V3</b>}
         {m.version === 1 && s.markets.some((a) => a.version === 2) && <b>V1</b>}
         <span>
           <Clock3 />
@@ -170,15 +164,38 @@ export function Markets({
     [query, setQuery] = useState(''),
     [sort, setSort] = useState('Featured'),
     [filters, setFilters] = useState(false),
+    [topic, pick] = useState('All'),
+    [period, duration] = useState('All rounds'),
     [limit, setLimit] = useState(9)
   useEffect(() => {
     setLimit(9)
-  }, [tab, query, sort])
-  const list = visibleMarkets(s, tab, query, sort, saved, t)
+  }, [tab, query, sort, topic, period])
+  const minute = Math.floor(t / 60)
+  const stats = useMemo(() => marketStats(s.activity, minute * 60 + 59), [s.activity, minute])
+  const picks = visibleMarkets(s, tab, query, sort, saved, t).filter((m) =>
+    tab === 'Rounds'
+      ? m.oracle && (period === 'All rounds' || roundLabel(m) === period)
+      : topic === 'All' || category(m) === topic,
+  )
+  const list = ranked(
+    tab === 'Trending' ? picks.filter((m) => !!stats.get(key(m))?.day) : picks,
+    stats,
+    t,
+    tab === 'Trending' && sort === 'Featured' ? 'Trending' : sort,
+  )
+  function chooseTab(k: string) {
+    setTab(k)
+    pick('All')
+    duration('All rounds')
+    if (k === 'All markets' || k === 'Trending') setSort('Featured')
+  }
+  const activeRounds = s.markets.some((m) => m.oracle && phase(m, t) === 'Open')
   return (
     <section id="markets" className="wrap listing">
       <div className="line marketHeader">
-        <h2>Markets</h2>
+        <h2>
+          Markets <small className="marketCount">{list.length}</small>
+        </h2>
         <button className="ghost create" onClick={create}>
           <Plus size={17} /> Create market
         </button>
@@ -186,13 +203,13 @@ export function Markets({
       <div className="line toolbar">
         <div className="row tabs">
           {tabs.map(([k, I]) => (
-            <button key={k} onClick={() => setTab(k)} aria-pressed={tab === k}>
+            <button key={k} onClick={() => chooseTab(k)} aria-pressed={tab === k}>
               <I size={16} />
               {k}
             </button>
           ))}
           {!tabs.some(([k]) => k === tab) && (
-            <button aria-pressed="true" onClick={() => setTab('All markets')}>
+            <button aria-pressed="true" onClick={() => chooseTab('All markets')}>
               {tab}
               <X size={15} />
             </button>
@@ -220,11 +237,42 @@ export function Markets({
           </button>
         </div>
       </div>
+      <div
+        className="topics"
+        role="group"
+        aria-label={tab === 'Rounds' ? 'Round duration' : 'Categories'}
+      >
+        {tab === 'Rounds'
+          ? ['All rounds', '5 min', '15 min', '1 hour', '1 day'].map((p) => (
+              <button key={p} aria-pressed={period === p} onClick={() => duration(p)}>
+                {p}
+              </button>
+            ))
+          : ['All', ...categories].map((c) => (
+              <button key={c} aria-pressed={topic === c} onClick={() => pick(c)}>
+                {c}
+              </button>
+            ))}
+      </div>
+      {tab === 'Rounds' && !activeRounds && (
+        <div className="roundNote">
+          <Timer size={17} />
+          <span>
+            No active price round. Automation is paused.{' '}
+            <a href="#market/2/10">View a settled round ↗</a>
+          </span>
+        </div>
+      )}
+      {tab === 'Trending' && sort === 'Featured' && (
+        <p className="trendNote">
+          Ranked by 24-hour trading volume with double weight for the last hour.
+        </p>
+      )}
       {filters && (
         <Dialog title="Filter markets" close={() => setFilters(false)}>
           <label className="field">
             Show
-            <select value={tab} onChange={(e) => setTab(e.target.value)}>
+            <select value={tab} onChange={(e) => chooseTab(e.target.value)}>
               {[...tabs.map(([k]) => k), 'Upcoming', 'Ended', 'Pilot'].map((a) => (
                 <option key={a}>{a}</option>
               ))}
@@ -233,7 +281,7 @@ export function Markets({
           <label className="field">
             Sort by
             <select value={sort} onChange={(e) => setSort(e.target.value)}>
-              {['Featured', 'Ending soon', 'Most liquidity', 'Newest'].map((a) => (
+              {['Featured', 'Volume', 'Ending soon', 'Most liquidity', 'Newest'].map((a) => (
                 <option key={a}>{a}</option>
               ))}
             </select>
@@ -242,7 +290,7 @@ export function Markets({
             <button
               className="ghost"
               onClick={() => {
-                setTab('All markets')
+                chooseTab('All markets')
                 setQuery('')
                 setSort('Featured')
               }}
@@ -261,6 +309,7 @@ export function Markets({
             <Card
               key={key(m)}
               {...{ s, t, m }}
+              volume={stats.get(key(m))?.volume ?? 0}
               active={saved.includes(key(m))}
               save={() => toggle(m)}
             />
@@ -268,13 +317,21 @@ export function Markets({
         </div>
       ) : (
         <Empty
-          title={tab === 'Saved' && !query ? 'No saved markets yet' : 'No matching markets'}
+          title={
+            tab === 'Rounds' && !query
+              ? 'No ' + period.toLowerCase().replace('all rounds', 'price') + ' rounds yet'
+              : tab === 'Trending' && !query
+                ? 'No predictions in the last 24 hours'
+                : tab === 'Saved' && !query
+                  ? 'No saved markets yet'
+                  : 'No matching markets'
+          }
           note={tab === 'Saved' ? 'Use the bookmark on a market to save it here.' : undefined}
         >
           <button
             className="ghost"
             onClick={() => {
-              setTab('All markets')
+              chooseTab('All markets')
               setQuery('')
             }}
           >

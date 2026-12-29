@@ -127,15 +127,22 @@ test('a week of closed rounds stays browsable without repeatedly scanning all wa
   })
   const first = await snapshot(lookup)
   assert.equal(first.source, 'live')
-  assert.equal(first.markets.length, n * 2)
+  assert.equal(first.markets.length, n * 3)
   assert.equal(first.markets[1].treasury?.amount, 1)
-  assert.equal(keysRead, n * 5 + 1 - saved.markets.filter((m) => m.result && m.id <= n).length)
+  assert.equal(
+    keysRead,
+    n * 9 +
+      1 -
+      saved.markets
+        .filter((m) => m.result && m.id <= n)
+        .reduce((count, m) => count + (m.version === 3 ? 2 : 1), 0),
+  )
   keysRead = 0
   const second = await snapshot(lookup)
-  assert.equal(second.markets.length, n * 2)
+  assert.equal(second.markets.length, n * 3)
   assert.equal(second.markets[1].treasury?.amount, 1)
-  assert.equal(keysRead, 3)
+  assert.equal(keysRead, 5)
   const anonymous = await snapshot()
-  assert.equal(anonymous.markets.length, n * 2)
+  assert.equal(anonymous.markets.length, n * 3)
   assert.equal(anonymous.markets[1].treasury, undefined)
 })
