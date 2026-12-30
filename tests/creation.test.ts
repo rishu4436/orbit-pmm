@@ -1,3 +1,4 @@
+import { currentVersion } from '../src/version'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import type { Market } from '../src/model'
@@ -23,11 +24,11 @@ const rules = {
   arbiter: v2.reader,
   outcomes: ['Athlete A', 'Athlete B', 'Athlete C'],
 }
-test('new reviewed markets are v3 and include category in every binary or linked question', () => {
+test('new reviewed markets target the current deployment and include category in every binary or linked question', () => {
   for (const category of categories) {
     const binary = reviewedMarket({ ...rules, category }, false, resolver, now)
     assert.equal(binary.question, '[' + category + '] Who wins?')
-    assert.equal(binary.version, 3)
+    assert.equal(binary.version, currentVersion)
     assert.equal('options' in binary, false)
   }
   const group = reviewedMarket(rules, true, resolver, now)
@@ -37,7 +38,12 @@ test('new reviewed markets are v3 and include category in every binary or linked
   )
   assert.deepEqual(reviewDraft(group, now), rules)
   assert.equal(group.deadline, rules.closes + rules.grace)
-  const six = reviewedMarket({ ...rules, outcomes: ['1', '2', '3', '4', '5', '6'] }, true, resolver, now)
+  const six = reviewedMarket(
+    { ...rules, outcomes: ['1', '2', '3', '4', '5', '6'] },
+    true,
+    resolver,
+    now,
+  )
   assert.equal(six.options?.length, 6)
 })
 test('complete questions, source and rules follow UTF-8 contract limits', () => {
@@ -72,19 +78,30 @@ test('review requires independent arbiter, future opening, challenge period and 
     assert.throws(() => reviewedMarket({ ...rules, ...fields }, true, resolver, now))
   assert.equal(reviewedMarket({ ...rules, window: 60, grace: 61 }, true, resolver, now).window, 60)
 })
-test('only open v3 calendar slots are offered, keyed by asset, duration and deployment', () => {
+test('only open current calendar slots are offered, keyed by asset, duration and deployment', () => {
   for (const seconds of PERIODS) {
     const start = intervalSlots([], 'BTC', seconds, now)[0]
-    const market = { oracle: true, asset: 'BTC', version: 3, opens: start, closes: start + seconds } as Market
+    const market = {
+      oracle: true,
+      asset: 'BTC',
+      version: currentVersion,
+      opens: start,
+      closes: start + seconds,
+    } as Market
     const slots = intervalSlots([market], 'BTC', seconds, now)
     assert.equal(slots[0], start + seconds)
-    assert.ok(slots.every((t) => t > now && t % seconds === 0 && t + seconds + 1800 <= now + 90 * 86400))
+    assert.ok(
+      slots.every((t) => t > now && t % seconds === 0 && t + seconds + 1800 <= now + 90 * 86400),
+    )
     assert.equal(intervalSlots([{ ...market, version: 2 }], 'BTC', seconds, now)[0], start)
-    assert.equal(intervalSlots([{ ...market, closes: start + seconds + 900 }], 'BTC', seconds, now)[0], start)
+    assert.equal(
+      intervalSlots([{ ...market, closes: start + seconds + 900 }], 'BTC', seconds, now)[0],
+      start,
+    )
     assert.equal(intervalSlots([market], 'XLM', seconds, now)[0], start)
     assert.deepEqual(intervalMarket([market], 'XLM', seconds, start, now), {
       id: 0,
-      version: 3,
+      version: currentVersion,
       type: 'interval',
       opens: start,
       seconds,

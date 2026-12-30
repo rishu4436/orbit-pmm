@@ -1,3 +1,4 @@
+import { Simulator } from './Simulator'
 import { Walkthrough } from './Walkthrough'
 import { Buffer } from 'buffer'
 import { createRoot } from 'react-dom/client'
@@ -88,12 +89,12 @@ function Guide({ close }: { close: () => void }) {
             [
               ArrowUpRight,
               'Earn from the other side',
-              'Orbit splits 5% of each stake between the other side and liquidity providers. Follow the credits in your portfolio.',
+              'On v2 and v3, 5% of each stake rewards the other side and opening liquidity. V4 adjusts the fee with market conditions. Follow the credits in your portfolio.',
             ],
             [
               ArrowDownToLine,
               'Take Back or cash out',
-              'When eligible, recover part of your stake in exchange for some possible winnings. On v3, sell any percentage to a funded exit vault at its quoted discount.',
+              'When eligible, recover part of your stake in exchange for some possible winnings. On v3 and v4, sell any percentage to a funded exit vault at its quoted discount.',
             ],
             [
               ArrowRightLeft,
@@ -148,7 +149,7 @@ function App() {
     creating = useRef(false)
   const [page, version, id, side] = path.slice(1).split('/')
   const selected = s.markets.find((m) => m.version === Number(version) && m.id === Number(id))
-  const current = ['activity', 'portfolio', 'market', 'traders'].includes(page) ? page : 'markets'
+  const current = ['activity', 'portfolio', 'market', 'traders', 'v4'].includes(page) ? page : 'markets'
   const open = (target: Modal) => {
     show(target)
     error('')
@@ -322,7 +323,7 @@ function App() {
         </div>
       </header>
       <main>
-        {!!fault && (
+        {!!fault && current !== 'v4' && (
           <div className="wrap syncIssue" role="status">
             {fault}{' '}
             <button onClick={() => update(w)} disabled={loading}>
@@ -330,7 +331,9 @@ function App() {
             </button>
           </div>
         )}
-        {current === 'markets' ? (
+        {current === 'v4' ? (
+          <Simulator />
+        ) : current === 'markets' ? (
           <>
             <Hero s={s} guide={() => open('guide')} explore={explore} />
             <Markets {...{ s, t, saved, toggle }} create={create} />
@@ -365,6 +368,9 @@ function App() {
             <button className="plain" onClick={() => open('guide')}>
               How it works
             </button>
+            <a className="plain" href="#v4">
+              V4 simulator
+            </a>
             <LinkOut href={explorer('contract', s.contract || v1)}>Contract</LinkOut>
             <button
               className="sync"
@@ -459,7 +465,7 @@ function App() {
                 <Stat label="Price feed">Reflector</Stat>
               </>
             )}
-            {order.type === 'create' && order.version === 3 && (
+            {order.type === 'create' && order.version >= 3 && (
               <>
                 {order.options?.map((opt, i) => (
                   <Stat key={opt} label={'Outcome ' + (i + 1)}>
@@ -477,6 +483,9 @@ function App() {
             )}
             {'choice' in order && orderMarket && (
               <Stat label="Outcome">{outcomeLabel(s, orderMarket, order.choice)}</Stat>
+            )}
+            {order.type === 'vault' && order.floorBps != null && (
+              <Stat label="Vault capital floor">{fmt(order.floorBps / 100)}%</Stat>
             )}
             {order.type === 'limit' && <Stat label="Escrow expires">{stamp(order.expires)}</Stat>}
             {'num' in order && (

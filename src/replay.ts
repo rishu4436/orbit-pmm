@@ -1,3 +1,4 @@
+import { riskTerms, feeFor } from './pricing'
 import type { Activity, Market } from './model'
 
 type Change = { event: Activity; yes: number; no: number; deltaYes: number; deltaNo: number }
@@ -47,15 +48,18 @@ export function buy(
   owner: Trader,
   onYes: boolean,
   amount: bigint,
+  terms?: { fee: bigint; credit: bigint; hedge?: boolean },
 ) {
   const side = onYes ? yes : no
   const other = onYes ? no : yes
-  const fee = amount / 20n
+  const fee = terms?.fee ?? amount / 20n
+  if (fee < 0n || fee >= amount || (terms && terms.credit < 0n)) return 0n
   const net = amount - fee
   const face =
-    amount + ((reserve - halfSeed - side.face) * net) / (reserve - halfSeed - other.face + net)
+    (terms && !terms.hedge ? net : amount) +
+    ((reserve - halfSeed - side.face) * net) / (reserve - halfSeed - other.face + net)
   const units = side.face ? (face * side.units) / side.face : face * scale
-  other.face += (fee * other.face) / (other.face + halfSeed)
+  other.face += terms?.credit ?? (fee * other.face) / (other.face + halfSeed)
   side.face += face
   side.units += units
   owner[onYes ? 'yes' : 'no'] += units
@@ -89,6 +93,7 @@ export function replay(
   const accounts = new Map<string, Trader>()
   const me: Trader = { yes: 0n, no: 0n, deposited: 0n }
   accounts.set(address, me)
+  let fees = 0n
   let reserve = 0n,
     seed = 0n,
     y = 0n,
@@ -120,7 +125,13 @@ export function replay(
     accounts.set(event.address, owner)
     if (action === 'buy' || action === 'reuse' || action === 'switch') {
       if (typeof event.yes !== 'boolean') return null
-      const floor = buy(reserve, seed / 2n, yes, no, owner, event.yes, amount)
+      const terms =
+        m.version === 4
+          ? { fee: stroops(event.fee ?? -1), credit: stroops(event.credit ?? -1) }
+          : undefined
+      if (terms && terms.credit !== ((event.yes ? no : yes).face ? terms.fee / 4n : 0n)) return null
+      const floor = buy(reserve - fees, seed / 2n, yes, no, owner, event.yes, amount, terms)
+      if (terms) fees += terms.fee - terms.credit
       if (floor <= 0n || (event.face !== undefined && stroops(event.face) !== floor)) return null
       reserve += amount
     } else if (action === 'take_back') {
@@ -130,7 +141,9 @@ export function replay(
       if (amount > owner.deposited || cost < 0n) return null
       if (cost > 0n) {
         const shortYes = payout(yes, owner.yes) < payout(no, owner.no)
-        if (buy(reserve, seed / 2n, yes, no, owner, shortYes, cost) <= 0n) return null
+        const terms =
+          m.version === 4 ? { fee: stroops(event.fee ?? -1), credit: 0n, hedge: true } : undefined
+        if (buy(reserve - fees, seed / 2n, yes, no, owner, shortYes, cost, terms) <= 0n) return null
       }
       const removed = amount + cost
       if (!retire(yes, owner, 'yes', removed) || !retire(no, owner, 'no', removed)) return null
@@ -173,6 +186,7 @@ export function replay(
   }
   if (
     !seed ||
+    (m.version === 4 && fees !== stroops(m.lpFees ?? -1)) ||
     (vault !== undefined && m.vault !== undefined && vault !== stroops(m.vault)) ||
     seed !== stroops(m.seeded) ||
     reserve !== stroops(m.reserve) ||
@@ -191,7 +205,23 @@ export function replay(
 
 // If this order fills and a single opposing order follows it, how much will
 // the incremental claim be worth? Whole stroops, same floor as purchase().
-export function growthPreview(m: Market, onYes: boolean, order: number, opposing: number) {
+export function growthPreview(
+  m: Market,
+  onYes: boolean,
+  order: number,
+  opposing: number,
+  now = Math.floor(Date.now() / 1000),
+) {
+  if (m.version === 4) {
+    const a = previewEntry(m, onYes, order, now)
+    const b = a && previewEntry(a.market, !onYes, opposing, now)
+    if (!a || !b) return null
+    const leg = onYes
+      ? { face: stroops(b.market.yesFace), units: BigInt(b.market.yesUnits!) }
+      : { face: stroops(b.market.noFace), units: BigInt(b.market.noUnits!) }
+    const after = payout(leg, onYes ? a.owner.yes : a.owner.no)
+    return { current: xlm(a.face), after: xlm(after), credit: xlm(after - a.face) }
+  }
   if (m.version === 1 || !m.yesUnits || !m.noUnits || !m.seeded) return null
   const yes = { face: stroops(m.yesFace), units: BigInt(m.yesUnits) }
   const no = { face: stroops(m.noFace), units: BigInt(m.noUnits) }
@@ -207,4 +237,55 @@ export function growthPreview(m: Market, onYes: boolean, order: number, opposing
   buy(reserve + amount, half, yes, no, other, !onYes, next)
   const after = payout(onYes ? yes : no, onYes ? owner.yes : owner.no)
   return { current: xlm(current), after: xlm(after), credit: xlm(after - current) }
+}
+
+// Rebuild the post-trade fields used for the next quote. A hedge and burn
+// produce one observation, just as they do in release() on the contract.
+export function observed(
+  m: Market,
+  reserve: bigint,
+  yes: Leg,
+  no: Leg,
+  lpFees: bigint,
+  now: number,
+): Market {
+  const before = riskTerms(m, true, now)
+  const next = {
+    ...m,
+    reserve: xlm(reserve),
+    lpFees: xlm(lpFees),
+    yesFace: xlm(yes.face),
+    noFace: xlm(no.face),
+    yesUnits: String(yes.units),
+    noUnits: String(no.units),
+  }
+  const { odds } = riskTerms(next, true, now)
+  return {
+    ...next,
+    yesPct: Number(odds) / 100,
+    shock: Math.max(Number(before.shock), Math.abs(Number(odds - before.odds))),
+    updated: now,
+  }
+}
+
+// One independent trader buying into a hypothetical v4 market.
+export function previewEntry(m: Market, onYes: boolean, order: number, now: number) {
+  if (m.version !== 4 || !m.yesUnits || !m.noUnits || now < m.opens || m.seeded <= 0) return null
+  const amount = stroops(order)
+  const terms = riskTerms(m, onYes, now)
+  if (amount <= 0n || amount > terms.limit) return null
+  const yes = { face: stroops(m.yesFace), units: BigInt(m.yesUnits) },
+    no = { face: stroops(m.noFace), units: BigInt(m.noUnits) }
+  const owner = { yes: 0n, no: 0n, deposited: 0n }
+  const fee = feeFor(amount, terms.fee),
+    credit = (onYes ? no : yes).face ? fee / 4n : 0n
+  const reserve = stroops(m.reserve),
+    fees = stroops(m.lpFees ?? 0)
+  const face = buy(reserve - fees, stroops(m.seeded) / 2n, yes, no, owner, onYes, amount, {
+    fee,
+    credit,
+  })
+  if (face <= amount) return null
+  const market = observed(m, reserve + amount, yes, no, fees + fee - credit, now)
+  return { market, face, owner, fee, credit }
 }

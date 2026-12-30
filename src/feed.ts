@@ -5,10 +5,12 @@ import deployment from '../chain/deployment.json'
 import archive from '../chain/snapshot.json'
 
 import type { Version, Review, Limit } from './model'
+import v4 from '../chain/v4.json'
+import { v4Id } from './version'
 import v3 from '../chain/v3.json'
 type Health = { latestLedger: number; oldestLedger: number }
 const initial = archive as Snapshot
-type Pool = { reserve: bigint; yes_face: bigint; no_face: bigint }
+type Pool = { lp_fees?: bigint; reserve: bigint; yes_face: bigint; no_face: bigint }
 type MarketData = Pool & {
   question: string
   opens: bigint
@@ -22,6 +24,9 @@ type MarketData = Pool & {
   no_units?: bigint
   vault?: bigint
   vault_total?: bigint
+  floor_bps?: number
+  updated?: bigint
+  shock?: bigint
   open_price?: bigint
   close_price?: bigint
 }
@@ -33,8 +38,8 @@ export function assetFromText(text: string): Asset {
   return 'OTHER'
 }
 export function poolOdds(p: Pool, seeded = 0n) {
-  const yes = Number(p.reserve - seeded / 2n - p.yes_face),
-    no = Number(p.reserve - seeded / 2n - p.no_face)
+  const yes = Number(p.reserve - (p.lp_fees ?? 0n) - seeded / 2n - p.yes_face),
+    no = Number(p.reserve - (p.lp_fees ?? 0n) - seeded / 2n - p.no_face)
   return yes + no > 0 ? Math.round((10000 * no) / (yes + no)) / 100 : 50
 }
 export function toMarket(m: MarketData, id: number, version: Version): Market {
@@ -62,13 +67,21 @@ export function toMarket(m: MarketData, id: number, version: Version): Market {
     noFace: xlm(m.no_face),
     vault: xlm(m.vault),
     vaultTotal: xlm(m.vault_total),
+    ...(version === 4
+      ? {
+          floorBps: m.floor_bps,
+          lpFees: xlm(m.lp_fees),
+          updated: Number(m.updated),
+          shock: Number(m.shock),
+        }
+      : {}),
     yesUnits: m.yes_units?.toString(),
     noUnits: m.no_units?.toString(),
     vaultOpen: version >= 2 && m.vault === m.vault_total,
   }
 }
 export const contractId = (v: Version) =>
-  v === 3 ? v3.contractId : v === 2 ? deployment.contractId : v1
+  v === 4 ? v4Id() : v === 3 ? v3.contractId : v === 2 ? deployment.contractId : v1
 export function archived(v: Version) {
   return v === 1 || initial.contract === contractId(v) || initial.contracts?.[v] === contractId(v)
 }
@@ -77,7 +90,13 @@ export function archived(v: Version) {
 // contract emitted no events in that span. Only stop at the requested head.
 export async function history(
   version: Version,
-  from = version === 3 ? v3.deployedLedger : version === 1 ? 6455570 : deployment.deployedLedger,
+  from = version === 4
+    ? v4.deployedLedger
+    : version === 3
+      ? v3.deployedLedger
+      : version === 1
+        ? 6455570
+        : deployment.deployedLedger,
   markets: Market[] = [],
   health?: Health,
 ) {
@@ -106,7 +125,7 @@ export async function history(
       if (e.inSuccessfulContractCall === false) continue
       const v = scValToNative(e.value)
       if (tag !== 'activity') {
-        if (version === 3 && ['order', 'review', 'comment'].includes(tag)) {
+        if (version >= 3 && ['order', 'review', 'comment'].includes(tag)) {
           found.push({
             version,
             id,
@@ -136,6 +155,7 @@ export async function history(
         address: user || v.user,
         action: v.action,
         amount: xlm(v.amount),
+        ...(version === 4 ? { fee: xlm(v.fee), credit: xlm(v.credit), eventId: e.id } : {}),
         yes: v.yes,
         bps: v.action === 'partial' ? Number(v.face) : undefined,
         face: ['start', 'settle', 'partial'].includes(v.action) ? undefined : xlm(v.face),
@@ -172,13 +192,17 @@ export async function attachBook(chain: Contract, markets: Market[]) {
     counts = new Map<number, number>()
   const reviews = new Map<number, Review>(),
     orders = new Map<number, Limit[]>()
+  const inventory = new Map<number, Market['inventory']>()
   const keys = markets.flatMap((m) => [
     ...(m.oracle || m.review ? [] : [{ name: 'Group', id: m.id }]),
     { name: 'Orders', id: m.id },
+    ...(m.version === 4 ? [{ name: 'Vault', id: m.id }] : []),
   ])
   for (const m of markets) if (m.review) groups.set(m.id, m.review.first)
   await fetchEntries(chain, keys, (tag, id, value) => {
-    ;(tag === 'Group' ? groups : counts).set(id, Number(value))
+    if (tag === 'Vault')
+      inventory.set(id, { yes: String(value.y), no: String(value.n), basis: String(value.deposited) })
+    else (tag === 'Group' ? groups : counts).set(id, Number(value))
   })
   const extra: { name: string; id: number; num?: number }[] = Array.from(
     new Set(groups.values()),
@@ -190,20 +214,19 @@ export async function attachBook(chain: Contract, markets: Market[]) {
     if (tag === 'Review') reviews.set(id, { ...v, window: Number(v.window), until: Number(v.until) })
     if (tag === 'Order' && num != null) {
       if (!orders.has(id)) orders.set(id, [])
-      orders
-        .get(id)!
-        .push({
-          num,
-          status: v.status,
-          user: v.user,
-          yes: v.yes,
-          expires: Number(v.expires),
-          amount: xlm(v.amount),
-          min: xlm(v.min_face),
-        })
+      orders.get(id)!.push({
+        num,
+        status: v.status,
+        user: v.user,
+        yes: v.yes,
+        expires: Number(v.expires),
+        amount: xlm(v.amount),
+        min: xlm(v.min_face),
+      })
     }
   })
   for (const m of markets) {
+    if (m.version === 4) m.inventory = inventory.get(m.id)
     const root = groups.get(m.id)
     if (root && !reviews.has(root)) throw Error('Missing resolution data')
     m.review = root ? reviews.get(root) : undefined
@@ -216,7 +239,7 @@ export async function listMarkets(version: Version, count: number): Promise<Mark
   await fetchEntries(new Contract(contractId(version)), keys, (_, id, item) =>
     markets.push(toMarket(item, id, version)),
   )
-  if (version === 3) await attachBook(new Contract(contractId(version)), markets)
+  if (version >= 3) await attachBook(new Contract(contractId(version)), markets)
   return markets.sort((a, b) => a.id - b.id)
 }
 export async function publicSnapshot(version: Version): Promise<Snapshot> {

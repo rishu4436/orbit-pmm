@@ -74,7 +74,7 @@ const rounds = job(keeperCycle, () =>
   Math.min(60, schedule(Math.floor(Date.now() / 1000), target.period).sleep),
 )
 const escrow = job(escrowCycle, () => (escrowStatus().remainingLedgers > 0 ? 2 : 30))
-const orders = target.version === 3 ? job(orderCycle, () => 10) : null
+const orders = target.version >= 3 ? job(orderCycle, () => 10) : null
 function status() {
   const jobs = {
     rounds: rounds.state,

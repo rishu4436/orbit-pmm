@@ -1,5 +1,7 @@
+import { tradingEnd } from './util'
+import { riskTerms, feeFor } from './pricing'
 import type { Activity, Market, Position, Quote } from './model'
-import { buy, payout, retire, stroops, xlm, type Leg, type Trader } from './replay'
+import { buy, observed, payout, retire, stroops, xlm, type Leg, type Trader } from './replay'
 
 export type Draft = { yes: boolean; amount: number }
 export type Fill = { time: number; price: number; amount: number; side?: boolean; action?: string }
@@ -31,7 +33,8 @@ export function tradeHistory(m: Market, activity: Activity[]): Fill[] {
 
 export function windowedOdds(m: Market, fills: Fill[], frame: Window, now: number) {
   const end = Math.max(m.opens, Math.min(now, m.closes))
-  const start = frame === 'Trades' || frame === 'All' ? m.opens : Math.max(m.opens, end - intervals[frame])
+  const start =
+    frame === 'Trades' || frame === 'All' ? m.opens : Math.max(m.opens, end - intervals[frame])
   const within = fills.filter((f) => f.time >= start && f.time <= end)
   const trades = within.filter((f) => f.amount > 0)
   const total = trades.reduce((a, b) => a + b.amount, 0)
@@ -66,11 +69,20 @@ export function volumeBars(trades: Fill[], start: number, end: number, byIndex: 
   return bars
 }
 
-type Pool = { reserve: bigint; seed: bigint; yes: Leg; no: Leg; owner: Trader; lp: bigint }
+type Pool = {
+  market: Market
+  reserve: bigint
+  seed: bigint
+  yes: Leg
+  no: Leg
+  owner: Trader
+  lp: bigint
+}
 function pool(m: Market, p?: Position): Pool | null {
   if (m.version < 2 || !m.yesUnits || !m.noUnits || stroops(m.seeded) < 2n || p?.claimed) return null
   if (p && (p.id !== m.id || p.version !== m.version || !p.yesUnits || !p.noUnits)) return null
   return {
+    market: m,
     reserve: stroops(m.reserve),
     seed: stroops(m.seeded),
     yes: { units: BigInt(m.yesUnits), face: stroops(m.yesFace) },
@@ -89,21 +101,36 @@ function after(pool: Pool) {
     xlm(payout(pool[side], owner[side]) + (lp * (reserve - pool[side].face)) / seed)
   return { yes: leg('yes'), no: leg('no'), refund: xlm(owner.deposited + lp) }
 }
-function fill(state: Pool, yes: boolean, amount: bigint) {
+function fill(state: Pool, yes: boolean, amount: bigint, now = Math.floor(Date.now() / 1000)) {
   if (amount <= 0n || state.reserve + amount > CAP) return null
   const { reserve, seed, owner } = state
   const half = seed / 2n
-  const a = reserve - half - state[yes ? 'yes' : 'no'].face
-  const b = reserve - half - state[yes ? 'no' : 'yes'].face
+  const m = state.market
+  const fees = stroops(m.lpFees ?? 0)
+  const t = m.version === 4 ? riskTerms(m, yes, now, owner.deposited) : undefined
+  if (t && amount > t.limit) return null
+  const fee = t ? feeFor(amount, t.fee) : 0n
+  const credit = (yes ? state.no : state.yes).face ? fee / 4n : 0n
+  const a = reserve - fees - half - state[yes ? 'yes' : 'no'].face
+  const b = reserve - fees - half - state[yes ? 'no' : 'yes'].face
   if (a < 0n || b < 0n) return null
-  const face = buy(reserve, half, state.yes, state.no, owner, yes, amount)
+  const face = buy(
+    reserve - fees,
+    half,
+    state.yes,
+    state.no,
+    owner,
+    yes,
+    amount,
+    t ? { fee, credit } : undefined,
+  )
+  if (t && face <= amount) return null
   if (!face) return null
   state.reserve += amount
-  // Relative execution price versus an infinitesimal trade, net of the 5% reward budget.
-  const spot = ratio(100n * b, 100n * b + 95n * a)
+  const spot = t ? ratio(10000n * b, (10000n - t.fee) * (a + b)) : ratio(100n * b, 100n * b + 95n * a)
   const effective = ratio(amount, face)
-  const ry = state.reserve - half - state.yes.face
-  const rn = state.reserve - half - state.no.face
+  const ry = state.reserve - fees - fee + credit - half - state.yes.face
+  const rn = state.reserve - fees - fee + credit - half - state.no.face
   return {
     payout: xlm(face),
     spot,
@@ -113,22 +140,41 @@ function fill(state: Pool, yes: boolean, amount: bigint) {
     position: after(state),
   }
 }
-export function sizedOrder(m: Market, yes: boolean, amount: number, p?: Position) {
+export function sizedOrder(m: Market, yes: boolean, amount: number, p?: Position, now?: number) {
   const state = pool(m, p)
-  return state && fill(state, yes, stroops(amount))
+  return state && fill(state, yes, stroops(amount), now)
 }
 
 // Use the hedge cost returned by the contract. Only present a simulation when both
 // residual claim floors and the timeout basis agree with the live preview.
-export function releaseProjection(m: Market, p: Position, amount: number, q: Quote, switchTo?: boolean) {
+export function releaseProjection(
+  m: Market,
+  p: Position,
+  amount: number,
+  q: Quote,
+  switchTo?: boolean,
+  now = Math.floor(Date.now() / 1000),
+) {
   const state = pool(m, p)
-  if (!state || q.eligible === false || q.cost == null) return null
+  if ((m.version === 4 && now >= tradingEnd(m)) || !state || q.eligible === false || q.cost == null)
+    return null
   const amountIn = stroops(amount),
     cost = stroops(q.cost)
   if (amountIn <= 0n || amountIn > state.owner.deposited || cost < 0n) return null
   const { yes, no, owner } = state
   const short = payout(yes, owner.yes) < payout(no, owner.no)
-  if (cost && !fill(state, short, cost)) return null
+  if (cost && m.version === 4) {
+    const fee = feeFor(cost, riskTerms(m, short, now).fee)
+    if (
+      !buy(state.reserve - stroops(m.lpFees ?? 0), state.seed / 2n, yes, no, owner, short, cost, {
+        fee,
+        credit: 0n,
+        hedge: true,
+      })
+    )
+      return null
+    state.reserve += cost
+  } else if (cost && !fill(state, short, cost)) return null
   const burn = amountIn + cost
   if (!retire(yes, owner, 'yes', burn) || !retire(no, owner, 'no', burn)) return null
   state.reserve -= burn
@@ -140,7 +186,8 @@ export function releaseProjection(m: Market, p: Position, amount: number, q: Quo
   )
     return null
   if (switchTo == null) return after(state)
-  const receipt = fill(state, switchTo, amountIn)
+  if (m.version === 4) state.market = observed(m, state.reserve, yes, no, stroops(m.lpFees ?? 0), now)
+  const receipt = fill(state, switchTo, amountIn, now)
   return receipt && receipt.payout === q.payout ? receipt.position : null
 }
 
@@ -162,25 +209,59 @@ export function liquidity(m: Market, p?: Position) {
 }
 
 // Match sell_part and bid in the contract before applying the cash constraint.
-// Gross bids are monotone in bps even through integer rounding plateaus.
-function sale(state: Pool, bps: number) {
+// V3 gross bids are monotone in bps even through integer rounding plateaus.
+function sale(state: Pool, bps: number, now = Math.floor(Date.now() / 1000)) {
   const { owner, yes, no, seed, reserve } = state
-  const ry = reserve - seed / 2n - yes.face,
-    rn = reserve - seed / 2n - no.face
+  const m = state.market
+  const available = reserve - seed / 2n - stroops(m.lpFees ?? 0)
+  const ry = available - yes.face,
+    rn = available - no.face
   if (ry + rn <= 0n) return null
   const sold = (v: bigint) => (v * BigInt(bps)) / 10000n
   const y = sold(owner.yes),
     n = sold(owner.no),
     basis = sold(owner.deposited)
   const mark = (payout(yes, y) * rn + payout(no, n) * ry) / (ry + rn)
-  const bid = ((mark < basis ? mark : basis) * 9n) / 10n
-  return { y, n, basis, bid }
+  let discount = 1000n
+  let bid = ((mark < basis ? mark : basis) * 9n) / 10n
+  if (m.version === 4) {
+    if (now >= tradingEnd(m)) return null
+    const total = stroops(m.vaultTotal ?? 0)
+    if (total <= 0n || !m.floorBps || (!m.inventory && m.vault !== m.vaultTotal)) return null
+    const { shock, late } = riskTerms(m, true, now)
+    const vy = BigInt(m.inventory?.yes ?? 0),
+      vn = BigInt(m.inventory?.no ?? 0)
+    const abs = (x: bigint) => (x < 0n ? -x : x)
+    const min = (a: bigint, b: bigint) => (a < b ? a : b)
+    const afterY = payout(yes, vy + y),
+      afterN = payout(no, vn + n)
+    const skew = abs(afterY - afterN)
+    const premium =
+      skew > abs(payout(yes, vy) - payout(no, vn)) ? min(2500n, (skew * 2500n) / total) : 0n
+    discount = 800n + premium + min(700n, shock / 2n) + (late * 2000n) / 10000n
+    bid = (min(mark, basis) * (10000n - discount)) / 10000n
+    const covered =
+      stroops(m.vault ?? 0) + min(basis + BigInt(m.inventory?.basis ?? 0), min(afterY, afterN))
+    if (covered - bid < (total * BigInt(m.floorBps) + 9999n) / 10000n) return null
+  }
+  return { y, n, basis, bid, discount }
 }
 
-export function maximumSale(m: Market, p: Position) {
+export function maximumSale(m: Market, p: Position, now = Math.floor(Date.now() / 1000)) {
   const state = pool(m, p)
   const cash = stroops(m.vault ?? 0)
-  if (m.version !== 3 || !state || cash <= 0n) return null
+  if (m.version < 3 || !state || cash <= 0n) return null
+  if (m.version === 4) {
+    if (now >= tradingEnd(m) || !m.floorBps || (!m.inventory && m.vault !== m.vaultTotal)) return null
+    // Inventory relief can create disjoint executable ranges. Search from
+    // the largest fraction down and always re-quote the result on-chain.
+    for (let bps = 10000; bps > 0; bps--) {
+      const offer = sale(state, bps, now)
+      if (offer && offer.bid > 0n && offer.bid <= cash)
+        return { bps, cash: xlm(offer.bid), discount: Number(offer.discount) }
+    }
+    return null
+  }
   let low = 0,
     high = 10000
   while (low < high) {

@@ -109,6 +109,21 @@ try {
   assert.match(await p.locator('.info').innerText(), /6508349/)
   await p.locator('header .brand').click()
   await p.locator('.hero').waitFor()
+  await p.locator('footer a[href="#v4"]').click()
+  await p.locator('.labPayout').waitFor()
+  assert.match(await p.locator('.labPayout').innerText(), /35.6479 XLM/)
+  for (const width of [320, 390, 768, 1280]) {
+    await p.setViewportSize({ width, height: 900 })
+    assert.deepEqual(await layout(), [], 'Simulator overflow at ' + width)
+  }
+  await p.getByLabel('Vault floor').press('End')
+  await p.getByText('No bid', { exact: true }).waitFor()
+  await p.getByLabel('Time to close').press('Home')
+  await p.getByText('Trading locked', { exact: true }).waitFor()
+  await btn('Reset').click()
+  await btn('Buy No').click()
+  await p.getByLabel('First trade').press('End')
+  assert.doesNotMatch(await p.locator('.labPayout').innerText(), /35.6479 XLM/)
   assert.deepEqual(errors, [])
   console.log(
     'Responsive layouts, bookmark, filters, search, payout slider, outcome links, sharing, receipt, wallets, portfolio and activity passed.',

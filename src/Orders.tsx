@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowRight, Plus, X } from 'lucide-react'
 import type { Action, Limit, Market, Wallet } from './model'
+import { riskTerms } from './pricing'
+import { stroops, xlm } from './replay'
 import { sizedOrder } from './depth.ts'
-import { clock, fmt, phase, route, short, stamp, validAmount } from './util'
+import { clock, fmt, phase, route, short, stamp, tradingEnd, validAmount } from './util'
 import { traderLink } from './History'
 import './orders.css'
 
@@ -13,6 +15,7 @@ type Props = {
   review: (action: Action) => void
   login: () => void
   balance?: number
+  deposited?: number
 }
 
 const precise = (n: number) => fmt(n, 7) + ' XLM'
@@ -25,17 +28,23 @@ const durations = [
   [86400, '1 day'],
 ] as const
 
-function NewOrder({ m, w, t, review, login, balance }: Props) {
+function NewOrder({ m, w, t, review, login, balance, deposited }: Props) {
   const [yes, side] = useState(true)
   const [stake, setStake] = useState('10')
   const [minimum, setMinimum] = useState('')
   const [duration, setDuration] = useState(0)
   const amount = +stake,
     min = +minimum
-  const expires = duration ? Math.min(m.closes, t + duration) : m.closes
+  const expires = duration ? Math.min(tradingEnd(m), t + duration) : tradingEnd(m)
   const enough = balance == null || amount < balance
-  const valid = validAmount(stake) && validAmount(minimum) && expires > t && enough
-  const quote = validAmount(stake) ? sizedOrder(m, yes, amount)?.payout : undefined
+  const cap = m.version === 4 ? xlm(riskTerms(m, yes, t, stroops(deposited ?? 0)).limit) : undefined
+  const valid =
+    (cap == null || amount <= cap) &&
+    validAmount(stake) &&
+    validAmount(minimum) &&
+    expires > t &&
+    enough
+  const quote = validAmount(stake) ? sizedOrder(m, yes, amount, undefined, t)?.payout : undefined
 
   return (
     <form
@@ -67,6 +76,7 @@ function NewOrder({ m, w, t, review, login, balance }: Props) {
           </button>
         ))}
       </div>
+      {cap != null && <p>Current order limit · {precise(cap)}</p>}
       <label className="field">
         Order stake
         <span className="amount">
@@ -109,13 +119,13 @@ function NewOrder({ m, w, t, review, login, balance }: Props) {
         Expires
         <select
           aria-label="Order expiry"
-          value={expires === m.closes ? 0 : duration}
+          value={expires === tradingEnd(m) ? 0 : duration}
           onChange={(e) => setDuration(+e.target.value)}
         >
-          <option value={0}>At market close</option>
+          <option value={0}>At trading cutoff</option>
           {durations.map(
             ([seconds, label]) =>
-              t + seconds < m.closes && (
+              t + seconds < tradingEnd(m) && (
                 <option key={seconds} value={seconds}>
                   In {label}
                 </option>
@@ -140,11 +150,16 @@ function NewOrder({ m, w, t, review, login, balance }: Props) {
   )
 }
 
-function OrderLine({ m, w, t, review, login, order }: Props & { order: Limit }) {
+function OrderLine({ m, w, t, review, login, order, deposited }: Props & { order: Limit }) {
   const owned = order.user === w?.address
   const expired = t >= order.expires
   const live = !expired && phase(m, t) === 'Open'
-  const payout = live ? sizedOrder(m, order.yes, order.amount)?.payout : undefined
+  const eligible =
+    m.version !== 4 ||
+    !owned ||
+    stroops(order.amount) <= riskTerms(m, order.yes, t, stroops(deposited ?? 0)).limit
+  const payout =
+    live && eligible ? sizedOrder(m, order.yes, order.amount, undefined, t)?.payout : undefined
   const ready = payout != null && payout >= order.min
   function next(type: 'fill_order' | 'cancel_order') {
     if (!w) return login()
@@ -158,7 +173,13 @@ function OrderLine({ m, w, t, review, login, order }: Props & { order: Limit }) 
           {precise(order.amount)}
         </strong>
         <span className={ready ? 'green' : 'muted'}>
-          {expired ? 'Expired' : ready ? 'Ready to fill' : 'Waiting'}
+          {expired
+            ? 'Expired'
+            : ready
+              ? m.version === 4 && !owned
+                ? 'Price met'
+                : 'Ready to fill'
+              : 'Waiting'}
         </span>
       </div>
       <div className="line limitOwner">
@@ -211,7 +232,7 @@ export function Orders(props: Props) {
         a.expires - b.expires ||
         a.num - b.num,
     )
-  const visible = m.version === 3 && (live || orders.length > 0)
+  const visible = m.version >= 3 && (live || orders.length > 0)
   useEffect(() => {
     if (!visible || location.hash !== route(m) + '/orders') return
     const frame = requestAnimationFrame(() => panel.current?.scrollIntoView({ block: 'start' }))

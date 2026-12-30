@@ -1,6 +1,7 @@
 // Testnet only. With no --deploy flag this checks an existing public deployment.
 import { Address, Asset, Keypair, Networks, Operation, scValToNative } from '@stellar/stellar-sdk'
 import { strict as assert } from 'node:assert'
+import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -10,13 +11,22 @@ import previous from './deployment.json'
 assert.equal(network, Networks.TESTNET)
 const token = Asset.native().contractId(Networks.TESTNET)
 const cfg = process.argv.slice(2)
-if (!['--deploy', '--verify'].includes(cfg[0] ?? '--verify') || cfg.length > 2) {
+const v4 = cfg[0] === '--v4'
+if (v4) cfg.shift()
+const version = v4 ? 'v4' : 'v3'
+if (
+  !['--deploy', '--verify'].includes(cfg[0] ?? '--verify') ||
+  cfg.length > 2 ||
+  cfg[1]?.startsWith('-')
+) {
   throw Error('Use --verify or --deploy, optionally followed by an output directory.')
 }
-const dir = cfg[1] ?? 'chain'
-const manifest = join(dir, 'v3.json')
-const proof = join(dir, 'v3-receipts.json')
-const binary = 'contract/target/v3/wasm32v1-none/release/orbit_pmm.wasm'
+const dir = cfg[1] ?? (v4 ? 'release/v4' : 'chain')
+const manifest = join(dir, version + '.json')
+const proof = join(dir, version + '-receipts.json')
+const binary = v4
+  ? 'contract/target/wasm32v1-none/release/orbit_pmm_v4.wasm'
+  : 'contract/target/v3/wasm32v1-none/release/orbit_pmm.wasm'
 const digest = (wasm: Buffer) => createHash('sha256').update(wasm).digest('hex')
 function save(path: string, data: unknown) {
   writeFileSync(path, JSON.stringify(data, null, 2) + '\n', { flag: 'wx' })
@@ -24,8 +34,10 @@ function save(path: string, data: unknown) {
 
 async function deploy() {
   if (existsSync(manifest) || existsSync(proof)) {
-    throw Error('Choose a new output directory to preserve the existing v3 receipts.')
+    throw Error('Choose a new output directory to preserve the existing receipts.')
   }
+  // No Testnet activity until this exact release build passes the economic gate.
+  if (v4) execFileSync('npm', ['run', 'check:v4'], { stdio: 'inherit' })
   mkdirSync(dir, { recursive: true })
   const wasm = readFileSync(binary)
   const wasmHash = digest(wasm)
@@ -111,4 +123,7 @@ for (const receipt of [record.receipts.wasm, record.receipts.deploy]) {
 }
 const markets = await read(config.contractId, 'count')
 const orders = await read(config.contractId, 'order_count', sc.id(1))
-console.log('Verified Stellar Testnet v3', config.contractId, { markets, ordersInFirstMarket: orders })
+console.log('Verified Stellar Testnet', version, config.contractId, {
+  markets,
+  ordersInFirstMarket: orders,
+})

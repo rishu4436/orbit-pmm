@@ -119,7 +119,7 @@ function Card({
           <Layers />
           {fmt(volume, 1)} XLM vol.
         </span>
-        {m.version === 3 && <b>V3</b>}
+        {m.version >= 3 && <b>V{m.version}</b>}
         {m.version === 1 && s.markets.some((a) => a.version === 2) && <b>V1</b>}
         <span>
           <Clock3 />

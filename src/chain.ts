@@ -1,3 +1,6 @@
+import v4 from '../chain/v4.json'
+import { v4Enabled } from './version'
+import { tradingEnd } from './util'
 import deployment from '../chain/v3.json'
 import { Contract, rpc, scValToNative, xdr, type Transaction } from '@stellar/stellar-sdk'
 import type { Version } from './model'
@@ -17,7 +20,7 @@ import { sign } from './wallet'
 export { connect, restore, disconnect } from './wallet'
 
 export { contractId }
-const versions: Version[] = [3, 2, 1]
+const versions: Version[] = v4Enabled ? [4, 3, 2, 1] : [3, 2, 1]
 const contract = contractId(versions[0])
 const initial: Snapshot = archive as Snapshot
 const messages = [
@@ -49,6 +52,10 @@ const messages = [
   'Enter valid text within the byte limit.',
   'The order is no longer open. Refresh the market.',
   'This review window is closed or a decision already exists.',
+  'This stake exceeds the current order or wallet limit.',
+  'The deposit must match the locked vault floor.',
+  'Trading has ended. The market is awaiting its result.',
+  'The current payout would not exceed the stake.',
 ]
 function humanize(error: unknown) {
   const text = error instanceof Error ? error.message : String(error)
@@ -121,7 +128,7 @@ async function loadMarkets(version: Version, now: number, index?: WalletIndex) {
     if (index && now >= m.closes && !owned.has(id) && !escrows.has(id)) index.empty.add(key)
     list.push(m)
   }
-  if (version === 3)
+  if (version >= 3)
     await attachBook(
       chain,
       list.filter(
@@ -183,7 +190,7 @@ async function loadPosition(
   if (version >= 2) {
     if (!h.deposited && !h.seeded && !h.vault && !h.y && !h.n && !h.claimed) return
     const p = positionFromHolding(m, h)
-    if (h.deposited > 0n && !h.claimed && now >= m.opens && now < m.closes) {
+    if (h.deposited > 0n && !h.claimed && now >= m.opens && now < tradingEnd(m)) {
       const q = await read(
         contractId(version),
         'preview',
@@ -328,7 +335,7 @@ async function operation(a: Action, wallet: Wallet, lock?: number) {
     case 'cancel_order':
       return chain.call(a.type, id, sc.id(a.num))
     case 'create': {
-      if (a.version === 3) {
+      if (a.version >= 3) {
         if (!a.rules || !a.source || !a.arbiter || !a.window)
           throw Error('Complete the market resolution rules.')
         await server.getAccount(a.arbiter).catch(() => {
@@ -359,6 +366,8 @@ async function operation(a: Action, wallet: Wallet, lock?: number) {
     case 'seed':
       return chain.call('seed', id, user, sc.money(a.amount))
     case 'vault':
+      if (a.version === 4)
+        return chain.call('fund_protected', id, user, sc.money(a.amount), sc.id(a.floorBps ?? 7500))
       return chain.call('fund_vault', id, user, sc.money(a.amount))
     case 'buy':
       return chain.call('buy', id, user, sc.side(a.yes), sc.money(a.amount), sc.money(a.min))
@@ -378,7 +387,7 @@ async function operation(a: Action, wallet: Wallet, lock?: number) {
       })
       return chain.call('pledge', id, user, sc.side(a.yes), sc.address(a.recipient), sc.money(a.amount))
     case 'cashout': {
-      if (a.version === 3 && a.bps != null && a.bps !== 10000) {
+      if (a.version >= 3 && a.bps != null && a.bps !== 10000) {
         if (!a.min) throw Error(messages[18])
         return chain.call('sell_part', id, user, sc.id(a.bps), sc.money(a.min))
       }
@@ -410,12 +419,41 @@ export async function quote(a: Action, wallet?: Wallet): Promise<Quote> {
   try {
     const id = sc.id(a.id)
     const cid = contractId(a.version)
+    if (a.type === 'buy' && a.version === 4) {
+      const q = await read(
+        cid,
+        'quote_for',
+        id,
+        sc.address(wallet?.address ?? v4.reader),
+        sc.side(a.yes),
+        sc.money(a.amount),
+      )
+      return {
+        payout: xlm(q.payout),
+        fee: xlm(q.fee),
+        credit: xlm(q.credit),
+        feeBps: q.terms.fee_bps,
+        limit: xlm(q.terms.max_order),
+      }
+    }
     if (a.type === 'buy')
       return { payout: xlm(await read(cid, 'quote', id, sc.side(a.yes), sc.money(a.amount))) }
     if (!wallet) throw Error('Connect a wallet to preview this action.')
+    if (a.type === 'cashout' && a.version === 4) {
+      const q = await read(cid, 'exit_offer', id, sc.address(wallet.address), sc.id(a.bps ?? 10000))
+      const cash = xlm(q.price)
+      return {
+        cash,
+        payout: cash,
+        eligible: cash > 0,
+        discountBps: q.discount_bps,
+        required: xlm(q.required),
+        covered: xlm(q.covered),
+      }
+    }
     if (a.type === 'cashout') {
       const cash = xlm(
-        a.version === 3 && a.bps != null && a.bps !== 10000
+        a.version >= 3 && a.bps != null && a.bps !== 10000
           ? await read(cid, 'partial_quote', id, sc.address(wallet.address), sc.id(a.bps))
           : await read(cid, 'cash_quote', id, sc.address(wallet.address)),
       )

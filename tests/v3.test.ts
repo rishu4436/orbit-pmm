@@ -27,7 +27,7 @@ test('replay compares the same stake with the same historical orders at each ste
 })
 test('v3 and older ledgers remain addressable separately, including linked outcome rules', () => {
   assert.equal(new Set([contractId(1), contractId(2), contractId(3)]).size, 3)
-  assert.equal(s.contract, contractId(3))
+  assert.equal(s.contracts?.[3] ?? s.contract, contractId(3))
   assert.equal(m.review!.first, 1)
   const choices = s.markets.filter((x) => x.version === 3 && x.review?.first === 4)
   assert.equal(choices.length, 3)

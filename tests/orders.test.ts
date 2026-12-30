@@ -29,6 +29,7 @@ function fixture(t: TestContext, count = 6) {
     passphrase: network as string,
     loseResponse: false,
     confirmed: true,
+    blocked: 10,
     count,
   }
   const sent: string[] = [],
@@ -62,7 +63,8 @@ function fixture(t: TestContext, count = 6) {
   t.mock.method(server, 'simulateTransaction', async (tx: Transaction) => {
     const name = operation(tx)
     simulations.push(name)
-    if (name === 'fill_order/1/1') return { error: 'HostError: Error(Contract, #10)' }
+    if (name === 'fill_order/1/1')
+      return { error: 'HostError: Error(Contract, #' + state.blocked + ')' }
     if (name === 'fill_order/1/6') return { error: 'HostError: Error(Contract, #26)' }
     const value = name === 'count' ? 1 : name === 'cancel_order/1/3' ? 10n : 20n
     return {
@@ -145,4 +147,15 @@ test('bounded pages revisit every open order despite a long history', async (t) 
     assert.ok(orderStatus().checked <= 12)
   }
   assert.equal(new Set(simulations.filter((s) => s !== 'count')).size, 148)
+})
+
+test('v4 limit, cutoff and pricing rejections stay open without spending fees', async (t) => {
+  const { state, sent } = fixture(t, 1)
+  for (const code of [28, 30, 31]) {
+    state.blocked = code
+    await orderCycle()
+    assert.equal(orderStatus().waiting, 1)
+    assert.equal(orderStatus().failed, 0)
+  }
+  assert.deepEqual(sent, [])
 })

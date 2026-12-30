@@ -1,11 +1,13 @@
-// Permissionless v3 execution. Never accept wallet secrets, market IDs, order
+// Permissionless v3/v4 execution. Never accept wallet secrets, market IDs, order
 // terms or destination addresses from the outside. Rediscover escrow on restart.
 import { Contract, Keypair } from '@stellar/stellar-sdk'
 import { build, fetchEntries, network, read, sc, server, submit, wait } from '../src/ledger.ts'
 import v3 from '../chain/v3.json'
+import { target } from './target.ts'
 import { ensureAccount } from './keeper.ts'
 
-const contract = new Contract(v3.contractId)
+const deployment = target.version === 4 ? target.manifest : v3
+const contract = new Contract(deployment.contractId)
 const sponsor = Keypair.random()
 type Ticket = { id: number; num: number }
 type Order = Ticket & { expires: bigint; status: number; amount: bigint; min_face: bigint }
@@ -114,7 +116,7 @@ export async function orderCycle(checkOnly = false) {
   if (!Number.isSafeInteger(now) || Math.abs(Date.now() / 1000 - now) > 60)
     throw Error('Stale Testnet ledger')
   if (!checkOnly) await reconcile()
-  const count: number = await read(v3.contractId, 'count')
+  const count: number = await read(deployment.contractId, 'count')
   const tickets = await discover(count)
   Object.assign(stats, {
     ledger: tip.sequence,
@@ -134,7 +136,7 @@ export async function orderCycle(checkOnly = false) {
     const method = expired ? 'cancel_order' : 'fill_order'
     stats.checked++
     try {
-      const value = await read(v3.contractId, method, sc.id(o.id), sc.id(o.num))
+      const value = await read(deployment.contractId, method, sc.id(o.id), sc.id(o.num))
       if (typeof value !== 'bigint' || (expired ? value !== o.amount : value < o.min_face))
         throw Error('Inconsistent simulation')
       if (expired) stats.expired++
@@ -147,7 +149,7 @@ export async function orderCycle(checkOnly = false) {
       // Do not reuse the fee payer until an ambiguous submission is reconciled.
       if (pending) throw error
       // Market closed, unseeded, at capacity, below minimum, too small or raced.
-      if (/Error\(Contract, #(?:6|7|9|10|16|26)\)/.test(String(error))) stats.waiting++
+      if (/Error\(Contract, #(?:6|7|9|10|16|26|28|30|31)\)/.test(String(error))) stats.waiting++
       else stats.failed++
     }
     if (attempts === writes || stats.checked === checks) {

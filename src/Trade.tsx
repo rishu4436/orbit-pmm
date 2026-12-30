@@ -1,7 +1,7 @@
 import { Orders } from './Orders'
 import { ReviewPanel } from './Review'
 import { Bell } from 'lucide-react'
-import { growthPreview } from './replay'
+import { growthPreview, previewEntry, stroops, xlm } from './replay'
 import { useState, useMemo, useEffect, useRef } from 'react'
 import { DepthChart, LiquidityDepth, Simulation } from './Depth'
 import { maximumSale, type Draft } from './depth.ts'
@@ -32,6 +32,7 @@ import {
   stamp,
   timeLeft,
   v1,
+  tradingEnd,
   validAmount,
 } from './util'
 import { CopyButton, Dialog, LinkOut, Spinner, Stat } from './visual'
@@ -40,6 +41,8 @@ import { PayoutReceipt, receiptLink } from './Receipt'
 import { title, category } from './discovery'
 import { Book, SymbolMark } from './Markets'
 import deployment from '../chain/deployment.json'
+import { riskTerms } from './pricing'
+import { v4Id } from './version'
 import v3 from '../chain/v3.json'
 
 type Props = {
@@ -141,6 +144,8 @@ function Ticket({ w, m, p, s, t, side, review, login, preset, onDraft }: FormPro
     [to, dest] = useState(0),
     [recipient, address] = useState('')
   const [data, receive] = useState<{ id: string; q?: Quote; error?: string }>()
+  const [floor, setFloor] = useState(7500)
+  const floorBps = m.vaultTotal ? m.floorBps! : floor
   const [bps, setBps] = useState(10000)
   const advanced = m.version >= 2
   const holding = !!p && !p.claimed && (p.deposited > 0 || (!p.seeded && p.yes + p.no > 0))
@@ -190,7 +195,7 @@ function Ticket({ w, m, p, s, t, side, review, login, preset, onDraft }: FormPro
   function action(): Action | null {
     if (!kind) return null
     if (kind === 'cashout')
-      return { ...base, type: 'cashout', amount: 0, bps: m.version === 3 ? bps : undefined }
+      return { ...base, type: 'cashout', amount: 0, bps: m.version >= 3 ? bps : undefined }
     if (!validAmount(amount) || (releasing && value > (p?.deposited || 0))) return null
     if (kind === 'buy' || kind === 'switch') return { ...base, type: kind, amount: value, yes, min: 0 }
     if (kind === 'reuse')
@@ -209,6 +214,7 @@ function Ticket({ w, m, p, s, t, side, review, login, preset, onDraft }: FormPro
       return /^G[A-Z2-7]{55}$/.test(recipient)
         ? { ...base, type: kind, recipient, amount: value, yes }
         : null
+    if (kind === 'vault' && m.version === 4) return { ...base, type: kind, amount: value, floorBps }
     return { ...base, type: kind, amount: value }
   }
   const a = action()
@@ -248,15 +254,20 @@ function Ticket({ w, m, p, s, t, side, review, login, preset, onDraft }: FormPro
       }
     }
     const timer = setTimeout(load, 225),
-      poll = setInterval(load, 21000)
+      poll = setInterval(load, m.version === 4 ? 5000 : 21000)
     return () => {
       active = false
       clearTimeout(timer)
       clearInterval(poll)
     }
-  }, [lookup])
+  }, [lookup, m.version])
   const q = data?.id === lookup ? data.q : undefined
-  const maxSale = kind === 'cashout' && p && q?.cash === 0 ? maximumSale(m, p) : null
+  const maxSale = useMemo(
+    () => (kind === 'cashout' && p && q?.cash === 0 ? maximumSale(m, p) : null),
+    [kind, p, q, m],
+  )
+  const limits =
+    kind === 'buy' && m.version === 4 ? riskTerms(m, yes, t, stroops(p?.deposited ?? 0)) : null
   const error = lookup && data?.id === lookup ? data.error : ''
   function proceed() {
     if (!w) return login()
@@ -318,10 +329,35 @@ function Ticket({ w, m, p, s, t, side, review, login, preset, onDraft }: FormPro
               Back both sides before trading starts. Your return depends on the final pool and outcome.
             </p>
           )}
-          {kind === 'vault' && (
+          {kind === 'vault' && m.version === 4 && (
+            <>
+              <label className="field">
+                Vault capital floor
+                <select
+                  aria-label="Vault capital floor"
+                  disabled={!!m.vaultTotal}
+                  value={floorBps}
+                  onChange={(e) => setFloor(+e.target.value)}
+                >
+                  {Array.from(new Set([5000, 7500, 9000, 10000, floorBps])).map((n) => (
+                    <option value={n} key={n}>
+                      {n / 100}% protected
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <p>
+                {m.vaultTotal
+                  ? 'The first deposit fixed this floor.'
+                  : 'Your first deposit sets the floor for everyone.'}{' '}
+                The vault can risk up to {fmt(100 - floorBps / 100)}% of its capital before rounding.
+              </p>
+            </>
+          )}
+          {kind === 'vault' && m.version < 4 && (
             <p>
-              The vault buys positions at a discount. If those positions lose, you can lose your
-              entire deposit. Funding closes at the first sale.
+              The vault buys positions at a discount. If those positions lose, you can lose your entire
+              deposit. Funding closes at the first sale.
             </p>
           )}
           {kind === 'treasury' && (
@@ -341,7 +377,7 @@ function Ticket({ w, m, p, s, t, side, review, login, preset, onDraft }: FormPro
             </>
           )}
           {kind === 'cashout' &&
-            (m.version === 3 ? (
+            (m.version >= 3 ? (
               <div className="depthCash">
                 <div className="line">
                   <label htmlFor="cash-fraction">Sell to exit vault</label>
@@ -435,6 +471,13 @@ function Ticket({ w, m, p, s, t, side, review, login, preset, onDraft }: FormPro
           {releasing && value > (p?.deposited || 0) && (
             <p role="alert">Enter up to {money(p?.deposited || 0)}.</p>
           )}
+          {limits && (
+            <div className="stats preview">
+              <Stat label="Order limit">{fmt(q?.limit ?? xlm(limits.limit), 7)} XLM</Stat>
+              <Stat label="Wallet limit">{money(xlm(limits.wallet))}</Stat>
+              <Stat label="Trading cutoff">{stamp(tradingEnd(m))}</Stat>
+            </div>
+          )}
           {kind === 'reuse' && place > value && (
             <p role="alert">The new stake exceeds the release amount.</p>
           )}
@@ -447,13 +490,16 @@ function Ticket({ w, m, p, s, t, side, review, login, preset, onDraft }: FormPro
                 <Stat label="Contract quote">{lookup ? <Spinner /> : '—'}</Stat>
               ) : kind === 'cashout' ? (
                 <>
+                  {q.discountBps != null && (
+                    <>
+                      <Stat label="Exit discount">{fmt(q.discountBps / 100)}%</Stat>
+                      <Stat label="Required backing">{money(q.required!)}</Stat>
+                      {!!q.cash && <Stat label="Backing after sale">{money(q.covered! - q.cash)}</Stat>}
+                    </>
+                  )}
                   <Stat label="Receive now">{q.cash ? money(q.cash) : 'No bid'}</Stat>
                   {maxSale && maxSale.bps !== bps && (
-                    <button
-                      type="button"
-                      className="ghost full"
-                      onClick={() => setBps(maxSale.bps)}
-                    >
+                    <button type="button" className="ghost full" onClick={() => setBps(maxSale.bps)}>
                       Quote max · {fmt(maxSale.bps / 100)}% for ~{money(maxSale.cash)}
                     </button>
                   )}
@@ -470,6 +516,15 @@ function Ticket({ w, m, p, s, t, side, review, login, preset, onDraft }: FormPro
                       <Stat label="To wallet">
                         {money(kind === 'reuse' ? value - place : kind === 'take' ? value : 0)}
                       </Stat>
+                    </>
+                  )}
+                  {q.feeBps != null && (
+                    <>
+                      <Stat label={'Trading fee · ' + fmt(q.feeBps / 100) + '%'}>
+                        {fmt(q.fee!, 7)} XLM
+                      </Stat>
+                      <Stat label="Reserved for LPs">{fmt(q.fee! - q.credit!, 7)} XLM</Stat>
+                      <Stat label="Opposing credit">{fmt(q.credit!, 7)} XLM</Stat>
                     </>
                   )}
                   {kind !== 'take' && (
@@ -524,6 +579,11 @@ function Ticket({ w, m, p, s, t, side, review, login, preset, onDraft }: FormPro
                 <p>The opening price was missed. Refunds unlock {stamp(m.deadline)}.</p>
               )}
             </>
+          )}
+          {status === 'Locked' && (
+            <p>
+              Trading ended at {stamp(tradingEnd(m))}. Resolution begins at {stamp(m.closes)}.
+            </p>
           )}
           {status === 'Closed' &&
             (m.oracle && m.target && t < m.closes + 300 ? (
@@ -589,7 +649,14 @@ export function Trade(props: Props & { side?: string; toggle: (m: Market) => voi
   const rail = useRef<HTMLDivElement>(null)
   const owner = location.hash.split('/')[4]
   const resolution = activity.find((e) => ['settle', 'resolve', 'invalid'].includes(e.action))
-  const contract = m.version === 1 ? v1 : m.version === 2 ? deployment.contractId : v3.contractId
+  const contract =
+    m.version === 4
+      ? v4Id()
+      : m.version === 1
+        ? v1
+        : m.version === 2
+          ? deployment.contractId
+          : v3.contractId
   return (
     <div className="wrap subpage trade">
       <div className="line backbar">
@@ -639,7 +706,7 @@ export function Trade(props: Props & { side?: string; toggle: (m: Market) => voi
         <DepthChart {...{ m, t, draft, activity }} owner={w?.address} />
         <div className="rail" ref={rail}>
           <Ticket {...props} p={p} preset={preset} onDraft={setDraft} />
-          <Orders {...props} balance={s.balance} />
+          <Orders {...props} deposited={p?.deposited} balance={s.balance} />
           {p && (
             <section className="panel">
               <h3 className="row">
@@ -685,11 +752,12 @@ export function Trade(props: Props & { side?: string; toggle: (m: Market) => voi
                 </>
               )}
               <Stat label="Opens">{stamp(m.opens)}</Stat>
+              {m.version === 4 && <Stat label="Trading cutoff">{stamp(tradingEnd(m))}</Stat>}
               <Stat label="Closes">{stamp(m.closes)}</Stat>
               <Stat label="Refund deadline">{stamp(m.deadline)}</Stat>
               <Stat label="Resolution">
                 {m.oracle ? (
-                  <LinkOut href={explorer('contract', m.version === 3 ? v3.oracle : deployment.oracle)}>
+                  <LinkOut href={explorer('contract', m.version >= 3 ? v3.oracle : deployment.oracle)}>
                     Reflector
                   </LinkOut>
                 ) : (
@@ -754,21 +822,27 @@ export function Trade(props: Props & { side?: string; toggle: (m: Market) => voi
 
 function Growth({ m, yes, value, payout }: { m: Market; yes: boolean; value: number; payout: number }) {
   const [next, adjust] = useState(40)
-  const info = growthPreview(m, yes, value, next)
+  const now = Math.floor(Date.now() / 1000)
+  const first = m.version === 4 ? previewEntry(m, yes, value, now) : null
+  const max = first
+    ? Math.min(500, 5 * Math.floor(xlm(riskTerms(first.market, !yes, now).limit) / 5))
+    : 500
+  const displayed = Math.min(next, max)
+  const info = growthPreview(m, yes, value, displayed, now)
   if (!info || info.current !== payout) return null
   return (
     <details className="growth">
       <summary>How could my payout grow?</summary>
       <div className="sliderRow">
         <label htmlFor="hypothetical">Next {yes ? 'No' : 'Yes'} trade</label>
-        <strong>{next} XLM</strong>
+        <strong>{displayed} XLM</strong>
       </div>
       <input
         type="range"
         id="hypothetical"
-        value={next}
+        value={displayed}
         min={5}
-        max={500}
+        max={max}
         step={5}
         onChange={(e) => adjust(+e.target.value)}
       />

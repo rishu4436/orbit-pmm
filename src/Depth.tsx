@@ -62,7 +62,9 @@ function Plot({
       if (mode === 'Odds' || mode === 'Position') return 'H' + v.x + ' V' + y(v.y)
       // A smooth connection without inventing extrema between observations.
       const dx = (v.x - p.x) / 3
-      return 'C' + (p.x + dx) + ' ' + y(p.y) + ' ' + (v.x - dx) + ' ' + y(v.y) + ' ' + v.x + ' ' + y(v.y)
+      return (
+        'C' + (p.x + dx) + ' ' + y(p.y) + ' ' + (v.x - dx) + ' ' + y(v.y) + ' ' + v.x + ' ' + y(v.y)
+      )
     })
     .join(' ')
   function select(x: number) {
@@ -220,7 +222,7 @@ export function DepthChart({
   const [side, setSide] = useState(true)
   const [data, save] = useState<Feed[]>([])
   const [offline, failed] = useState(false)
-  const [horizon, limit] = useState(100)
+  const [horizon, limit] = useState(m.version === 4 ? 10 : 100)
   useEffect(() => {
     if (!isSpot || !live) return
     let active = true
@@ -252,7 +254,7 @@ export function DepthChart({
     const points: Point[] = []
     for (let i = 0; i <= 20; i++) {
       const amount = (horizon * (i || 1)) / 20
-      const row = growthPreview(m, draft.yes, draft.amount, amount)
+      const row = growthPreview(m, draft.yes, draft.amount, amount, t)
       if (!row) return []
       const credit = i ? row.credit : 0
       points.push({
@@ -263,7 +265,7 @@ export function DepthChart({
       })
     }
     return points
-  }, [m, draft, horizon, live, t < m.opens])
+  }, [m, draft, horizon, live, m.version === 4 ? t : t < m.opens])
   const feed = data.filter((p) => p.time >= (data.at(-1)?.time ?? 0) - minutes * 60)
   const tabs: Mode[] = ['Odds']
   if (isSpot && live) tabs.push('Price')
@@ -281,7 +283,9 @@ export function DepthChart({
   const seen = trades.length
   const value = tradeValue(total)
   const axes = tradesAxis
-    ? scaleIndexes(samples.length).map((i) => (i === 0 ? 'Start' : samples[i].action ? '#' + i : 'Latest'))
+    ? scaleIndexes(samples.length).map((i) =>
+        i === 0 ? 'Start' : samples[i].action ? '#' + i : 'Latest',
+      )
     : [0, 0.25, 0.5, 0.75, 1].map((i) =>
         end - start >= 4 * 86400
           ? day(start + i * (end - start))
@@ -295,7 +299,10 @@ export function DepthChart({
   let delta = m.yesPct - samples[0].price
   let change = signed(delta) + ' pp'
   let points: Point[] = samples.map((s, i) => ({
-    x: tradesAxis || start === end ? percent(i, samples.length - 1) : percent(s.time - start, end - start),
+    x:
+      tradesAxis || start === end
+        ? percent(i, samples.length - 1)
+        : percent(s.time - start, end - start),
     y: s.price,
     title: tick(s.time),
     note: s.amount
@@ -403,7 +410,10 @@ export function DepthChart({
                 </button>
               ))
             : current === 'Growth'
-              ? [50, 100, 500].map((n) => (
+              ? (m.version === 4
+                  ? [5, 10, 25, 50, 100].filter((n) => growthPreview(m, draft.yes, draft.amount, n, t))
+                  : [50, 100, 500]
+                ).map((n) => (
                   <button key={n} aria-pressed={n === horizon} onClick={() => limit(n)}>
                     {n} XLM
                   </button>
@@ -474,7 +484,9 @@ function Ladder({ m, draft, pick }: { m: Market; draft: Draft; pick: (next: Draf
       <button
         type="button"
         className={yes ? 'depthBid' : 'depthAsk'}
-        aria-label={side + ' · ' + money(amount) + (quote ? ' · ' + money(quote.payout) + ' payout' : '')}
+        aria-label={
+          side + ' · ' + money(amount) + (quote ? ' · ' + money(quote.payout) + ' payout' : '')
+        }
         aria-pressed={active}
         disabled={!quote}
         onClick={() => pick({ yes, amount })}
@@ -579,13 +591,14 @@ export function LiquidityDepth({
               </div>
             )
           })}
+          {m.version === 4 && <Stat label="LP fees in reserve">{money(m.lpFees ?? 0)}</Stat>}
           {share > 0 && <Stat label="Your LP share">{pct(share * 100)}</Stat>}
         </>
       ) : (
         <>
           <div className="depthAmounts">
             <div>
-              <small>{live ? 'Available for exits' : 'Unspent funds'}</small>
+              <small>{live && m.version !== 4 ? 'Available for exits' : 'Unspent funds'}</small>
               <b>{money(vault)}</b>
             </div>
             <div>
@@ -602,8 +615,15 @@ export function LiquidityDepth({
               </div>
             </div>
           )}
-          <Stat label="Cash out">{live && vault > 0 ? 'Open' : 'Closed'}</Stat>
-          <Stat label="Vault funding">{m.vaultOpen && t < m.closes ? 'Open' : 'Closed'}</Stat>
+          {m.version === 4 && !!total && (
+            <Stat label="Capital floor">
+              {fmt(m.floorBps! / 100)}% · {money((total * m.floorBps!) / 10000)}
+            </Stat>
+          )}
+          <Stat label="Cash out">
+            {live && vault > 0 ? (m.version === 4 ? 'Subject to a bid' : 'Open') : 'Closed'}
+          </Stat>
+          <Stat label="Vault funding">{m.vaultOpen && (live || t < m.opens) ? 'Open' : 'Closed'}</Stat>
           {!!p?.vault && (
             <Stat label="Your deposit">
               {money(p.vault)}
@@ -670,7 +690,12 @@ export function Simulation({
   const target = kind === 'reuse' ? destination : kind === 'buy' ? m : null
   const order =
     target && target.version === m.version
-      ? sizedOrder(target, yes, kind === 'buy' ? amount : place, kind === 'buy' ? p : destinationPosition)
+      ? sizedOrder(
+          target,
+          yes,
+          kind === 'buy' ? amount : place,
+          kind === 'buy' ? p : destinationPosition,
+        )
       : null
   const matched = order?.payout === q.payout ? order : null
   const next =
@@ -701,7 +726,11 @@ export function Simulation({
           <summary>Position after trade · XLM</summary>
           <Comparison p={p} next={next} caption={kind === 'reuse' ? '#' + m.id : 'Outcome'} />
           {kind === 'reuse' && matched && destination && (
-            <Comparison p={destinationPosition} next={matched.position} caption={'#' + destination.id} />
+            <Comparison
+              p={destinationPosition}
+              next={matched.position}
+              caption={'#' + destination.id}
+            />
           )}
         </details>
       )}

@@ -521,7 +521,7 @@ export function ReviewPanel(props: Props) {
   return (
     <>
       {!m.oracle &&
-        (m.version === 3 && m.review ? (
+        (m.version >= 3 && m.review ? (
           <ReviewedMarket key={key(m)} {...props} r={m.review} />
         ) : (
           <section className="panel reviewPanel">
@@ -532,7 +532,7 @@ export function ReviewPanel(props: Props) {
             <CreatorReputation s={s} t={t} address={m.resolver} />
           </section>
         ))}
-      {m.version === 3 && <Discussion {...props} key={'comments/' + key(m)} />}
+      {m.version >= 3 && <Discussion {...props} key={'comments/' + key(m)} />}
     </>
   )
 }

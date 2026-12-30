@@ -22,6 +22,8 @@ export const key = (p: { id: number; version: number }) => p.version + '/' + p.i
 export const route = (p: { id: number; version: number }) => '#market/' + key(p)
 export const roundLabel = (m: Market) =>
   ({ 300: '5 min', 900: '15 min', 3600: '1 hour', 86400: '1 day' })[m.closes - m.opens] ?? 'Round'
+export const tradingEnd = (m: Market) =>
+  m.version === 4 ? m.closes - Math.min(60, Math.floor((m.closes - m.opens) / 20)) : m.closes
 export const phase = (m: Market, t: number) =>
   m.result
     ? 'Resolved'
@@ -29,13 +31,15 @@ export const phase = (m: Market, t: number) =>
       ? 'Refund'
       : t >= m.closes
         ? 'Closed'
-        : t < m.opens
-          ? 'Seeding'
-          : !m.seeded
-            ? 'Unfunded'
-            : m.oracle && !m.target
-              ? 'Awaiting price'
-              : 'Open'
+        : t >= tradingEnd(m)
+          ? 'Locked'
+          : t < m.opens
+            ? 'Seeding'
+            : !m.seeded
+              ? 'Unfunded'
+              : m.oracle && !m.target
+                ? 'Awaiting price'
+                : 'Open'
 export function claimDue(m: Market, p: Position | undefined, t: number) {
   if (!p || p.claimed) return 0
   if (m.result) return m.result === 'yes' ? p.yes : p.no
@@ -57,7 +61,8 @@ export const timeLeft = (m: Market, t: number) => {
   const s = phase(m, t)
   if (s === 'Resolved') return 'Settled · ' + m.result?.toUpperCase()
   if (s === 'Seeding') return 'Opens in ' + clock(m.opens - t)
-  if (s === 'Open') return clock(m.closes - t) + ' left'
+  if (s === 'Open') return clock(tradingEnd(m) - t) + ' left'
+  if (s === 'Locked') return 'Resolution opens in ' + clock(m.closes - t)
   if (s === 'Closed') return 'Awaiting result'
   return s
 }
@@ -187,7 +192,10 @@ export function visibleMarkets(
       if (filter === 'Saved' && !bookmarks.includes(key(m))) return false
       if (filter === 'Live' && status !== 'Open') return false
       if (filter === 'Upcoming' && status !== 'Seeding') return false
-      if (filter === 'Ended' && !['Closed', 'Resolved', 'Refund', 'Unfunded'].includes(status))
+      if (
+        filter === 'Ended' &&
+        !['Locked', 'Closed', 'Resolved', 'Refund', 'Unfunded'].includes(status)
+      )
         return false
       if (filter === 'Pilot' && m.version !== 1) return false
       return !term || [name(m.asset), m.asset, m.question].join(' ').toLowerCase().includes(term)

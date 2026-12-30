@@ -1,3 +1,4 @@
+import { currentVersion } from './version'
 import type { Action, Market } from './model'
 import { PERIODS, type Period, type Ticker } from '../rounds/schedule'
 
@@ -66,20 +67,24 @@ export function reviewedMarket(d: Rules, multi: boolean, resolver: string, now: 
     arbiter = d.arbiter.trim()
   if (!present(source) || byteLength(source) > 256)
     throw Error('Enter an evidence source of up to 256 bytes.')
-  if (!present(rules) || byteLength(rules) > 512) throw Error('Enter resolution rules of up to 512 bytes.')
+  if (!present(rules) || byteLength(rules) > 512)
+    throw Error('Enter resolution rules of up to 512 bytes.')
   if (!/^G[A-Z2-7]{55}$/.test(arbiter)) throw Error('Enter the arbiter’s Stellar account address.')
   if (arbiter === resolver) throw Error('The arbiter must use a different account from the creator.')
   const { opens, closes, window, grace } = d
   const deadline = closes + grace
   if (![opens, closes, window, deadline].every(Number.isSafeInteger) || opens <= now || closes <= opens)
     throw Error('Set a future opening followed by a later closing time.')
+  if (currentVersion === 4 && closes - opens < 20) throw Error('Trading needs at least 20 seconds.')
   if (window < 60 || grace <= window)
-    throw Error('The challenge period must last at least one minute and end before the refund deadline.')
+    throw Error(
+      'The challenge period must last at least one minute and end before the refund deadline.',
+    )
   if (deadline > now + maxAge) throw Error('The refund deadline must fall within 90 days of creation.')
   return {
     type: 'create',
     id: 0,
-    version: 3,
+    version: currentVersion,
     question,
     ...(options ? { options } : {}),
     source,
@@ -103,7 +108,13 @@ export function intervalSlots(markets: Market[], asset: Ticker, period: Period, 
   if (!PERIODS.includes(period)) return []
   const taken = new Set(
     markets
-      .filter((m) => m.version === 3 && m.oracle && m.asset === asset && m.closes - m.opens === period)
+      .filter(
+        (m) =>
+          m.version === currentVersion &&
+          m.oracle &&
+          m.asset === asset &&
+          m.closes - m.opens === period,
+      )
       .map((m) => m.opens),
   )
   const result: number[] = []
@@ -121,5 +132,5 @@ export function intervalMarket(
 ): Interval {
   if (!intervalSlots(markets, asset, seconds, now).includes(opens))
     throw Error('Choose an available opening.')
-  return { id: 0, version: 3, type: 'interval', asset, seconds, opens }
+  return { id: 0, version: currentVersion, type: 'interval', asset, seconds, opens }
 }

@@ -47,7 +47,7 @@ export function ranked(
     const order = new Map<string, number>()
     for (const m of list) {
       const tag = category(m)
-      const priority = phase(m, now) === 'Open' && m.version === 3
+      const priority = phase(m, now) === 'Open' && m.version >= 3
       order.set(key(m), priority && !first.has(tag) ? 0 : phase(m, now) === 'Open' ? 1 : 2)
       if (priority) first.add(tag)
     }

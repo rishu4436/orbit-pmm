@@ -1,3 +1,4 @@
+import { currentVersion } from '../src/version'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { nativeToScVal, scValToNative, xdr } from '@stellar/stellar-sdk'
@@ -85,6 +86,10 @@ test('a week of closed rounds stays browsable without repeatedly scanning all wa
     question: 'Round?',
     asset: 'BTC',
     reserve: 100000000n,
+    lp_fees: 0n,
+    shock: 0n,
+    updated: 0n,
+    floor_bps: sc.id(7500),
     seeded: 100000000n,
     yes_face: 0n,
     no_face: 0n,
@@ -127,22 +132,22 @@ test('a week of closed rounds stays browsable without repeatedly scanning all wa
   })
   const first = await snapshot(lookup)
   assert.equal(first.source, 'live')
-  assert.equal(first.markets.length, n * 3)
+  assert.equal(first.markets.length, n * currentVersion)
   assert.equal(first.markets[1].treasury?.amount, 1)
   assert.equal(
     keysRead,
-    n * 9 +
+    n * (currentVersion === 4 ? 14 : 9) +
       1 -
       saved.markets
         .filter((m) => m.result && m.id <= n)
-        .reduce((count, m) => count + (m.version === 3 ? 2 : 1), 0),
+        .reduce((count, m) => count + (m.version >= 3 ? m.version - 1 : 1), 0),
   )
   keysRead = 0
   const second = await snapshot(lookup)
-  assert.equal(second.markets.length, n * 3)
+  assert.equal(second.markets.length, n * currentVersion)
   assert.equal(second.markets[1].treasury?.amount, 1)
-  assert.equal(keysRead, 5)
+  assert.equal(keysRead, currentVersion === 4 ? 7 : 5)
   const anonymous = await snapshot()
-  assert.equal(anonymous.markets.length, n * 3)
+  assert.equal(anonymous.markets.length, n * currentVersion)
   assert.equal(anonymous.markets[1].treasury, undefined)
 })

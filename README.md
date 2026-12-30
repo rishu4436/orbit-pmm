@@ -8,6 +8,12 @@ Orbit is a Stellar Testnet prediction market. Choose Yes or No, see the minimum 
 
 ![Orbit markets](docs/markets.webp)
 
+## V4 local preview
+
+V4 adds variable entry fees, inventory-based exit quotes, configurable vault protection, fee sharing for opening LPs, size limits and a trading cutoff. The [stress report and release instructions](docs/v4-economics.md) explain the results and remaining losses. The public app and existing markets stay on v3.
+
+After `npm ci`, run `npm run dev` and open the [v4 simulator](http://localhost:3000/#v4). It works without a wallet. Use `npm run stress:v4` for economic scenarios or `npm run check:v4` for the full local release check.
+
 ## Verify v3 without a wallet
 
 1. Open the [live app](https://orbitpmm.vercel.app/). Choose **Compare pools** and select each of the three recorded trades. The mint line comes from actual Orbit payouts on Stellar Testnet. The dashed line models a fee-free pari-mutuel pool with the same purchases and an even split of initial liquidity. Either method can pay more depending on the trades.

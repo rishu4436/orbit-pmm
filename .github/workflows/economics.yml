@@ -1,0 +1,22 @@
+name: Orbit economic regression
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  economics:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      RUSTUP_TOOLCHAIN: 1.101.0
+      CARGO_BUILD_JOBS: 2
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: rustup toolchain install 1.101.0 --profile minimal --component rustfmt --target wasm32v1-none
+      - run: npm ci
+      - run: npm run check:v4

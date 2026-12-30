@@ -1,4 +1,4 @@
-export type Version = 1 | 2 | 3
+export type Version = 1 | 2 | 3 | 4
 export type Review = {
   first: number
   count: number
@@ -32,6 +32,11 @@ export type Market = {
   invalid?: boolean
   review?: Review
   vaultTotal?: number
+  floorBps?: number
+  lpFees?: number
+  inventory?: { yes: string; no: string; basis: string }
+  shock?: number
+  updated?: number
   orders?: Limit[]
   question: string
   asset: Asset
@@ -87,6 +92,8 @@ export type Activity = {
   choice?: number
   bps?: number
   eventId?: string
+  fee?: number
+  credit?: number
 }
 export type Snapshot = {
   markets: Market[]
@@ -105,6 +112,7 @@ export type Action = Base &
     | {
         type: 'seed' | 'vault' | 'take' | 'cashout'
         amount: number
+        floorBps?: number
         maxCost?: number
         min?: number
         bps?: number
@@ -142,6 +150,13 @@ export type Action = Base &
       }
   )
 export type Quote = {
+  fee?: number
+  feeBps?: number
+  credit?: number
+  limit?: number
+  discountBps?: number
+  required?: number
+  covered?: number
   payout: number
   cost?: number
   eligible?: boolean

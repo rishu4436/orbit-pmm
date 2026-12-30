@@ -1,8 +1,10 @@
+import { v4Enabled } from '../src/version.ts'
 import { contractId, publicSnapshot } from '../src/feed.ts'
 import { writeFileSync, renameSync } from 'node:fs'
-const [snapshot, v2, v1] = await Promise.all([publicSnapshot(3), publicSnapshot(2), publicSnapshot(1)])
-snapshot.contracts = { 1: contractId(1), 2: contractId(2), 3: contractId(3) }
-for (const existing of [v2, v1]) {
+const versions = v4Enabled ? ([4, 3, 2, 1] as const) : ([3, 2, 1] as const)
+const [snapshot, ...older] = await Promise.all(versions.map((version) => publicSnapshot(version)))
+snapshot.contracts = Object.fromEntries(versions.map((v) => [v, contractId(v)]))
+for (const existing of older) {
   snapshot.markets.push(...existing.markets)
   snapshot.activity.push(...existing.activity)
   snapshot.ledger = Math.min(snapshot.ledger, existing.ledger)
