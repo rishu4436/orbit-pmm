@@ -34,7 +34,7 @@ The public [Soroban v3](https://stellar.expert/explorer/testnet/contract/CDS3MN7
 
 # Orbit PMM v2 · Testnet results
 
-[Watch the 85-second demo](public/demo.mp4) · [View the v2 receipt](https://orbitpmm.vercel.app/#market/2/2/receipt/GABMTH3IQK4XKMJCFXHCIKW7JOCB67LLW5RKZSPK63G72HL63RTOIGN6) · [Inspect the contract](https://stellar.expert/explorer/testnet/contract/CAFQYV344HMRXWXBTH43HSRWJH4ALHIQOP6HAQG5LOG3KS7TYNWFOXIY)
+[Watch the current demo · 3 min 42 sec](https://orbitpmm.vercel.app/demo.mp4) · [View the v2 receipt](https://orbitpmm.vercel.app/#market/2/2/receipt/GABMTH3IQK4XKMJCFXHCIKW7JOCB67LLW5RKZSPK63G72HL63RTOIGN6) · [Inspect the contract](https://stellar.expert/explorer/testnet/contract/CAFQYV344HMRXWXBTH43HSRWJH4ALHIQOP6HAQG5LOG3KS7TYNWFOXIY)
 
 On December 29, 2026, we tested Orbit on Stellar Testnet using demo wallets and free test XLM. The initial pilot checks verified 135 distinct transaction receipts. The public deployment test below covers 13 additional transactions. Payouts are conditional on the indicated result.
 

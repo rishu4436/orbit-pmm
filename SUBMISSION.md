@@ -25,13 +25,3 @@ In the v5 app, traders can sign a post with their wallet and attach a matching t
 The [v4 Soroban contract](https://stellar.expert/explorer/testnet/contract/CB75BWQ356D3REVECKJCOORRFAM2QBWI34O7SWQ3GJWMXZOWJR5CPPO2) holds native test XLM and enforces order conditions, exits and settlement. The repository includes [transaction records](https://github.com/rishu4436/orbit-pmm/blob/main/chain/demo-v4.json), [economic tests](https://github.com/rishu4436/orbit-pmm/blob/main/docs/v4-economics.md) and [run instructions](https://github.com/rishu4436/orbit-pmm#how-to-run).
 
 This Testnet pilot uses labeled demo accounts. One operator controls the demonstration wallets, including the resolver and arbiter. The settlement exercise uses a known historical result. Hosted workers are paused, so participants submit eligible fills and settlement actions manually.
-
----
-
-## Submission checklist — keep separate from the Build description
-
-- [ ] Confirm team details, eligibility, prior work and any required disclosures against the [Full Orbit rules](https://dorahacks.io/hackathon/stellar-hacks-full-orbit/rules).
-- [ ] Enter the public GitHub repository and live app links. Check the Bitcoin receipt, discussion and settled market while signed out.
-- [ ] Use Stellar Testnet contract `CB75BWQ356D3REVECKJCOORRFAM2QBWI34O7SWQ3GJWMXZOWJR5CPPO2`. Run `npm run verify:demo` after `npm ci` to check the recorded transactions while they remain available from Testnet RPC.
-- [ ] For the optional video field, use a public YouTube or Vimeo URL. The website MP4 is a direct playback link. Leave the video field blank until a qualifying hosted link is available.
-- [ ] Review the final Build on [DoraHacks](https://dorahacks.io/hackathon/stellar-hacks-full-orbit/detail) and save the submission confirmation.
