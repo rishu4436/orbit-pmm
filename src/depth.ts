@@ -161,6 +161,39 @@ export function liquidity(m: Market, p?: Position) {
   }
 }
 
+// Match sell_part and bid in the contract before applying the cash constraint.
+// Gross bids are monotone in bps even through integer rounding plateaus.
+function sale(state: Pool, bps: number) {
+  const { owner, yes, no, seed, reserve } = state
+  const ry = reserve - seed / 2n - yes.face,
+    rn = reserve - seed / 2n - no.face
+  if (ry + rn <= 0n) return null
+  const sold = (v: bigint) => (v * BigInt(bps)) / 10000n
+  const y = sold(owner.yes),
+    n = sold(owner.no),
+    basis = sold(owner.deposited)
+  const mark = (payout(yes, y) * rn + payout(no, n) * ry) / (ry + rn)
+  const bid = ((mark < basis ? mark : basis) * 9n) / 10n
+  return { y, n, basis, bid }
+}
+
+export function maximumSale(m: Market, p: Position) {
+  const state = pool(m, p)
+  const cash = stroops(m.vault ?? 0)
+  if (m.version !== 3 || !state || cash <= 0n) return null
+  let low = 0,
+    high = 10000
+  while (low < high) {
+    const mid = Math.ceil((low + high) / 2)
+    const offer = sale(state, mid)
+    if (!offer) return null
+    if (offer.bid <= cash) low = mid
+    else high = mid - 1
+  }
+  const offer = sale(state, low)
+  return offer && offer.bid > 0n ? { bps: low, cash: xlm(offer.bid) } : null
+}
+
 // The exit vault buys only the user's trader units. LP shares stay in place.
 // Require the exact same prorated basis and bid as the quoted transaction.
 export function cashoutProjection(m: Market, p: Position, q: Quote, bps = 10000) {
@@ -174,17 +207,10 @@ export function cashoutProjection(m: Market, p: Position, q: Quote, bps = 10000)
     (m.version < 3 && bps !== 10000)
   )
     return null
-  const { owner, yes, no, seed, reserve } = state
-  const ry = reserve - seed / 2n - yes.face,
-    rn = reserve - seed / 2n - no.face
-  if (ry + rn <= 0n) return null
-  const sold = (v: bigint) => (v * BigInt(bps)) / 10000n
-  const y = sold(owner.yes),
-    n = sold(owner.no),
-    basis = sold(owner.deposited)
-  const mark = (payout(yes, y) * rn + payout(no, n) * ry) / (ry + rn)
-  const bid = ((mark < basis ? mark : basis) * 9n) / 10n
-  if (bid > stroops(m.vault ?? 0) || xlm(bid) !== q.cash) return null
+  const offer = sale(state, bps)
+  if (!offer || offer.bid > stroops(m.vault ?? 0) || xlm(offer.bid) !== q.cash) return null
+  const { owner } = state
+  const { y, n, basis } = offer
   owner.yes -= y
   owner.no -= n
   owner.deposited -= basis

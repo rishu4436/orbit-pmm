@@ -1,5 +1,5 @@
-import { Contract, scValToNative, xdr } from '@stellar/stellar-sdk'
-import { read, server, sc, v1, xlm, retry } from './ledger'
+import { Contract, scValToNative } from '@stellar/stellar-sdk'
+import { read, server, fetchEntries, v1, xlm, retry } from './ledger'
 import type { Activity, Asset, Market, Snapshot } from './model'
 import deployment from '../chain/deployment.json'
 import archive from '../chain/snapshot.json'
@@ -164,53 +164,7 @@ export function mergeActivity(recent: Activity[], prior: Activity[]): Activity[]
   return Array.from(indexed.values()).sort((a, b) => b.time - a.time)
 }
 
-// Read up to 90 keys per request. Build keys lazily so several weeks of
-// quarter-hour rounds never allocate all the XDR structures in one batch.
-export async function fetchEntries(
-  chain: Contract,
-  keys: { name: string; id: number; account?: string; num?: number }[],
-  accept: (name: string, id: number, item: ReturnType<typeof scValToNative>, num?: number) => void,
-) {
-  let cursor = 0
-  async function worker() {
-    while (cursor < keys.length) {
-      let end = Math.min(cursor + 90, keys.length)
-      // Keep a market, its account and its pledge on one ledger snapshot.
-      while (
-        end < keys.length &&
-        end > cursor &&
-        keys[end].num == null &&
-        keys[end].id === keys[end - 1].id
-      )
-        end--
-      if (end === cursor) throw Error('Too many keys for one market.')
-      const batch = keys.slice(cursor, end)
-      cursor = end
-      const page = batch.map(({ name, id, account, num }) => {
-        const key = xdr.ScVal.scvVec([
-          xdr.ScVal.scvSymbol(name),
-          sc.id(id),
-          ...(num != null ? [sc.id(num)] : []),
-          ...(account ? [sc.address(account)] : []),
-        ])
-        return xdr.LedgerKey.contractData(
-          new xdr.LedgerKeyContractData({
-            contract: chain.address().toScAddress(),
-            key,
-            durability: xdr.ContractDataDurability.persistent(),
-          }),
-        )
-      })
-      const { entries } = await retry(() => server.getLedgerEntries(...page))
-      for (const entry of entries) {
-        const data = entry.val.contractData()
-        const [name, id, num] = scValToNative(data.key())
-        accept(name, id, scValToNative(data.val()), num)
-      }
-    }
-  }
-  await Promise.all([worker(), worker(), worker()])
-}
+export { fetchEntries }
 // Fetch immutable group mappings with the mutable order counts. Never use a
 // previously cached order status to enable execution after a refund or fill.
 export async function attachBook(chain: Contract, markets: Market[]) {

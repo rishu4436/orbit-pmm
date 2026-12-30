@@ -28,7 +28,7 @@ The app runs on Vercel. The separately hosted background jobs are paused. Ordina
 
 Orbit is a Stellar Testnet pilot with test XLM, demonstration wallets and real contract executions. The application is for prediction traders, market creators and liquidity providers. It has no mainnet or real-money mode.
 
-- **Trading.** Quotes, minimum payouts, Take Back, reinvestment and switching remain available on compatible markets. V3 supports partial and full vault sales subject to liquidity. An escrowed limit order specifies a minimum winning payout for a fixed stake. Anyone can submit a qualifying fill. The owner can cancel early and anyone can return an expired stake to its owner. There is no continuously running order matcher.
+- **Trading.** Quotes, minimum payouts, Take Back, reinvestment and switching remain available on compatible markets. V3 supports partial and full vault sales subject to liquidity. An escrowed limit order specifies a minimum winning payout for a fixed stake. Anyone can submit a qualifying fill. The owner can cancel early and anyone can return an expired stake to its owner. The optional [order worker](rounds/README.md#v3-limit-orders) can sponsor fills and expired refunds. Hosted automation is paused.
 - **Resolution.** Reviewed questions store a source, rules, resolver, separate arbiter and challenge window. Any eligible account can object. An arbiter can rule on a dispute, or anyone can finalize an unchallenged proposal after the window. An invalid result or missed deadline enables refunds. The sample markets use separate role keys controlled by the same demo operator. Future events need manual review.
 - **Linked outcomes.** A group uses two to six separately funded binary markets. One decision selects a single Yes winner across the group or voids all legs. Odds from different pools can add up to more or less than 100%.
 - **Discovery.** Trending ranks 24-hour filled volume with double weight for the latest hour. Public profiles, rankings and realized returns use reconciled v2 and v3 records. Accuracy excludes hedged and void positions. The browser saves follows, bookmarks and alert rules locally. Alerts check updated Yes odds and settlement status while the app is running. Optional notifications depend on browser permissions and background refresh. Public comments on v3 are Stellar contract events.
@@ -66,9 +66,15 @@ The original five v1 markets are under **Filter → Pilot**. Their balances and 
 
 [Market screen](docs/market.webp) · [Mobile layout](docs/mobile.webp) · [Payout receipt](docs/receipt.webp) · [Reviewed result](docs/review.webp)
 
+## Limit orders and economic tests
+
+Run `npm run orders:check` for a read-only scan of the v3 order book. `npm run orders` starts the standalone Testnet worker for fills and expired refunds. It needs no trader keys. Execution depends on a running worker or a participant submitting a transaction.
+
+Run `npm run stress` for six repeatable scenarios using the Rust pricing functions. [Read the results and assumptions](docs/economics.md), including the difference between fully backed claims and provider losses.
+
 ## Automated rounds
 
-The website runs independently of the optional background jobs. To operate your own deployment, use `ORBIT_WORKER_VERSION=3 ORBIT_ROUND_SECONDS=900 PORT=3100 npm run worker` for v3 rounds and escrow, or follow the [separate process instructions](rounds/README.md). The default worker targets the v2 pilot. Each worker uses its own Friendbot-funded account. Workers must stay running to submit transactions automatically. Eligible users can also trigger the contract actions through the interface.
+The website runs independently of the optional background jobs. To operate your own deployment, use `ORBIT_WORKER_VERSION=3 ORBIT_ROUND_SECONDS=900 PORT=3100 npm run worker` for v3 rounds, escrow and limit orders, or follow the [separate process instructions](rounds/README.md). The default worker targets the v2 pilot. Each worker uses its own Friendbot-funded account. Workers must stay running to submit transactions automatically. Eligible users can also trigger the contract actions through the interface.
 
 The deployed v2 and v3 price markets read Reflector prices, accept only the exact expected timestamps and resolve a tie as Yes. Each allows a five-minute window for each observation. Missing data leaves the pool refundable at its deadline. [Round scheduling and verification](rounds/README.md)
 
@@ -88,6 +94,7 @@ flowchart LR
   V2 --> Prices[Reflector oracle]
   Round[Round worker] --> RPC
   Pledge[Escrow worker] --> RPC
+  Orders[V3 order worker] --> RPC
 ```
 
 ## Checks and packaging

@@ -703,3 +703,6 @@ fn public_comment_publishes_the_authenticated_address_and_text() {
     };
     assert_eq!(w.e.events().all(), [expected.to_xdr(&w.e, &w.orbit)]);
 }
+
+#[path = "economics.rs"]
+mod economics;

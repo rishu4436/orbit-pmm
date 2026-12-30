@@ -4,7 +4,7 @@ import { Bell } from 'lucide-react'
 import { growthPreview } from './replay'
 import { useState, useMemo, useEffect, useRef } from 'react'
 import { DepthChart, LiquidityDepth, Simulation } from './Depth'
-import type { Draft } from './depth.ts'
+import { maximumSale, type Draft } from './depth.ts'
 import {
   ArrowLeft,
   ArrowRight,
@@ -256,6 +256,7 @@ function Ticket({ w, m, p, s, t, side, review, login, preset, onDraft }: FormPro
     }
   }, [lookup])
   const q = data?.id === lookup ? data.q : undefined
+  const maxSale = kind === 'cashout' && p && q?.cash === 0 ? maximumSale(m, p) : null
   const error = lookup && data?.id === lookup ? data.error : ''
   function proceed() {
     if (!w) return login()
@@ -319,8 +320,8 @@ function Ticket({ w, m, p, s, t, side, review, login, preset, onDraft }: FormPro
           )}
           {kind === 'vault' && (
             <p>
-              The vault buys traders’ holdings at a discount. Collect your share after settlement.
-              Deposits close at the first sale.
+              The vault buys positions at a discount. If those positions lose, you can lose your
+              entire deposit. Funding closes at the first sale.
             </p>
           )}
           {kind === 'treasury' && (
@@ -423,6 +424,14 @@ function Ticket({ w, m, p, s, t, side, review, login, preset, onDraft }: FormPro
             </label>
           )}
           {w && s.balance != null && <Stat label="Wallet balance">{money(s.balance)}</Stat>}
+          {kind === 'vault' && validAmount(amount) && (
+            <div className="stats preview">
+              <Stat label="Vault after deposit">{money((m.vault || 0) + value)}</Stat>
+              <Stat label="Your share after deposit">
+                {fmt((100 * ((p?.vault || 0) + value)) / ((m.vault || 0) + value))}%
+              </Stat>
+            </div>
+          )}
           {releasing && value > (p?.deposited || 0) && (
             <p role="alert">Enter up to {money(p?.deposited || 0)}.</p>
           )}
@@ -437,7 +446,18 @@ function Ticket({ w, m, p, s, t, side, review, login, preset, onDraft }: FormPro
               ) : !q ? (
                 <Stat label="Contract quote">{lookup ? <Spinner /> : '—'}</Stat>
               ) : kind === 'cashout' ? (
-                <Stat label="Receive now">{q.cash ? money(q.cash) : 'No bid'}</Stat>
+                <>
+                  <Stat label="Receive now">{q.cash ? money(q.cash) : 'No bid'}</Stat>
+                  {maxSale && maxSale.bps !== bps && (
+                    <button
+                      type="button"
+                      className="ghost full"
+                      onClick={() => setBps(maxSale.bps)}
+                    >
+                      Quote max · {fmt(maxSale.bps / 100)}% for ~{money(maxSale.cash)}
+                    </button>
+                  )}
+                </>
               ) : (
                 <>
                   {releasing && (

@@ -44,13 +44,30 @@ This read-only check verifies the [round transactions](pilot.json) and queries X
 Run `npm run escrow` separately to sponsor settlement of outcome pledges on Testnet. The default worker watches v2. For v3 use `ORBIT_WORKER_VERSION=3 npm run escrow`. The worker scans public events from the selected deployment ledger, checks the on-chain outcome and deadline, and submits the permissionless `execute` call. The signed pledge fixes the amount and recipient. The worker never receives either party’s key. It uses an ephemeral Testnet account for transaction fees. If the service stops, a user can still release their escrow from the market screen. Restarting discovers pledges still in RPC event history.
 
 
+## V3 limit orders
+
+The [order worker](orders.ts) targets only the v3 Testnet contract pinned in `chain/v3.json`. Run it separately from the hosted service or as part of the combined v3 worker.
+
+| Command | Effect |
+| --- | --- |
+| `npm run orders:check` | Inspect one page and simulate calls. No funding, signing or submission. |
+| `npm run orders` | Repeat with a ten-second delay after each pass. Stop with Ctrl+C. |
+| `node --use-env-proxy --import tsx rounds/orders.ts --once` | Execute a single bounded pass, including eligible transactions. |
+| `ORBIT_WORKER_VERSION=3 PORT=3100 npm run worker` | Run orders, price rounds and pledge execution together. The default v2 service omits orders. |
+
+Live modes pay fees from a separate temporary Friendbot account created on demand. Each pass verifies the network and ledger time, reads up to 90 market counters and 90 persistent order records, simulates up to 12 open orders and attempts up to three writes in sequence. The worker cycles through markets and order numbers, including closed markets for refunds. It relies on available ledger entries and does not restore archived storage. Restarting resets scanning and counters.
+
+The contract checks the stored minimum, expiry and open status at execution. Before expiry the only permitted worker action is `fill_order`. At and after expiry it calls `cancel_order`, which returns the full escrow to the original owner. A lost submission response pauses further writes until the transaction is found or its time bound passes. Manual actions remain available. A short-lived quote or order can be missed between scans, especially under load. There is no price-time priority guarantee.
+
+The combined service exposes last-pass counts, cumulative confirmed fills and refunds, the last receipt and any pending transaction hash under `orders` in `/status`. The scheduled job health is under `jobs.orders`. Run a single order worker per contract. Additional interval workers can run `npm run rounds` separately.
+
 ## Hosted automation
 
 The public pilot workers are paused. The following instructions document the running configuration.
 
 The public frontend is static. A separate, single-replica Railway Function can run [service.ts](service.ts) with sleep disabled, automatic restart and a private HTTP health probe. It does not accept commands over HTTP. The process reports a heartbeat to the service logs every three minutes. A new process rechecks network identity, recent events, and upcoming rounds on the ledger.
 
-To reproduce the deployment, run `npm ci` and `npm run worker:bundle`. Use the contents of `release/worker.ts` as a Railway Function with Bun, one replica, a restart policy of `ON_FAILURE` with up to ten restarts, and health check path `/health`. The bundle pins the SDK version from the lockfile. No account secret, volume, public domain or cron schedule is needed. For a local instance use `PORT=3100 npm run worker`. The read-only probes `/health`, `/ready` and `/status` report liveness, both job states and the last scanned ledger.
+To reproduce the deployment, run `npm ci` and `npm run worker:bundle`. Use the contents of `release/worker.ts` as a Railway Function with Bun, one replica, a restart policy of `ON_FAILURE` with up to ten restarts, and health check path `/health`. The bundle pins the SDK version from the lockfile. No account secret, volume, public domain or cron schedule is needed. For a local instance use `PORT=3100 npm run worker`. The read-only probes `/health`, `/ready` and `/status` report liveness, all job states and the last scanned ledger.
 
 Only the successful round creator seeds a new pool automatically. An interruption between creation and funding can leave a round unseeded. Anyone can supply liquidity before opening. The service retries network and funding failures, with a shorter retry period during each oracle window. The public Testnet, Friendbot and the hosting account must remain available. RPC retention limits recovery of old pledges after extended downtime. Testnet resets require redeployment as described in the [operator guide](../chain/README.md).
 

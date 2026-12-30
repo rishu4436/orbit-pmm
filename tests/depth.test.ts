@@ -3,6 +3,7 @@ import test from 'node:test'
 import {
   cashoutProjection,
   liquidity,
+  maximumSale,
   releaseProjection,
   sizedOrder,
   tradeHistory,
@@ -178,4 +179,22 @@ test('full and partial cashouts retain LP payouts and require a matching funded 
   })
   assert.equal(cashoutProjection({ ...pool, vault: 0 }, owner, q), null)
   assert.equal(cashoutProjection(pool, owner, part), null)
+})
+
+test('max cash-out finds the last affordable basis point and leaves LP shares alone', () => {
+  const market = { ...pool, version: 3 as const, vault: 9.0035999 }
+  const trader = { ...p, version: 3 as const, seeded: 100 }
+  assert.deepEqual(maximumSale(market, trader), { bps: 2500, cash: 9 })
+  assert.deepEqual(maximumSale({ ...market, vault: 9.0036 }, trader), { bps: 2501, cash: 9.0036 })
+  assert.deepEqual(maximumSale({ ...market, vault: 36 }, trader), { bps: 10000, cash: 36 })
+  assert.deepEqual(cashoutProjection(market, trader, { cash: 9, payout: 9 }, 2500), {
+    yes: 140,
+    no: 140,
+    refund: 137.5,
+  })
+  assert.equal(maximumSale({ ...market, vault: 0.0035999 }, trader), null)
+  assert.equal(maximumSale({ ...market, vault: 0 }, trader), null)
+  assert.equal(maximumSale(market, { ...trader, claimed: true }), null)
+  assert.equal(maximumSale(market, { ...trader, yesUnits: undefined }), null)
+  assert.equal(maximumSale(pool, p), null)
 })

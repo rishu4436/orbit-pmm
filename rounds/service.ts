@@ -3,6 +3,7 @@ import { createServer } from 'node:http'
 import { target } from './target.ts'
 import { keeperCycle, roundStatus } from './keeper.ts'
 import { escrowCycle, escrowStatus } from './escrow.ts'
+import { orderCycle, orderStatus } from './orders.ts'
 import { schedule } from './schedule.ts'
 
 const startedAt = Date.now()
@@ -53,7 +54,8 @@ function job(work: () => Promise<void>, interval: () => number) {
             pending: report.escrow.pending,
             lastRoundSync: report.rounds.lastLedgerTime,
             funded: report.rounds.funded,
-            cycles: [rounds.state.cycles, escrow.state.cycles],
+            cycles: Object.values(report.jobs).map((job) => job.cycles),
+            orders: report.orders,
           }),
         )
       }
@@ -72,8 +74,13 @@ const rounds = job(keeperCycle, () =>
   Math.min(60, schedule(Math.floor(Date.now() / 1000), target.period).sleep),
 )
 const escrow = job(escrowCycle, () => (escrowStatus().remainingLedgers > 0 ? 2 : 30))
+const orders = target.version === 3 ? job(orderCycle, () => 10) : null
 function status() {
-  const jobs = { rounds: rounds.state, escrow: escrow.state }
+  const jobs = {
+    rounds: rounds.state,
+    escrow: escrow.state,
+    ...(orders ? { orders: orders.state } : {}),
+  }
   const states = Object.values(jobs)
   const now = Date.now()
   const alive = !stopping && states.every((job) => now - job.heartbeat < 300_000)
@@ -95,6 +102,7 @@ function status() {
     jobs,
     rounds: roundStatus(),
     escrow: escrowStatus(),
+    orders: orders ? orderStatus() : undefined,
   }
 }
 
@@ -122,11 +130,13 @@ http.listen(port, '0.0.0.0', () => {
   console.log('Orbit worker listening on', port)
   void rounds.run()
   void escrow.run()
+  void orders?.run()
 })
 function stop() {
   stopping = true
   rounds.stop()
   escrow.stop()
+  orders?.stop()
   http.close()
 }
 process.once('SIGTERM', stop)

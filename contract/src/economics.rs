@@ -1,0 +1,342 @@
+// Deterministic local economic scenarios. The high-volume loop calls the native
+// contract math, while the custody test below invokes the native or Wasm client.
+use super::*;
+use std::{println, vec::Vec};
+
+const SEED: i128 = 200 * X;
+const VAULT: i128 = 80 * X;
+const TRADERS: usize = 16;
+const RUNS: usize = 512;
+const STEPS: usize = 128;
+
+struct Draw(u64);
+impl Draw {
+    fn next(&mut self, n: u64) -> u64 {
+        self.0 = self
+            .0
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407);
+        (self.0 >> 24) % n
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+enum Flow {
+    Random,
+    Informed,
+    Late,
+    OneSided,
+    Rush,
+    Selective,
+}
+
+#[derive(Default)]
+struct Metrics {
+    lp: Vec<i128>,
+    vault: Vec<i128>,
+    combined: Vec<i128>,
+    buys: usize,
+    releases: usize,
+    sales: usize,
+    denied: usize,
+    capped: usize,
+    max_dust: i128,
+}
+
+fn distribution(label: &str, pnl: &mut [i128], capital: i128) {
+    pnl.sort_unstable();
+    let pct = |amt: i128| 100.0 * amt as f64 / capital as f64;
+    let n = pnl.len();
+    println!(
+        "{label} mean={:.2}% p05={:.2}% median={:.2}% worst={:.2}% losses={}/{}",
+        pct(pnl.iter().sum::<i128>()) / n as f64,
+        pct(pnl[(n - 1) / 20]),
+        (pct(pnl[n / 2 - 1]) + pct(pnl[n / 2])) / 2.0,
+        pct(pnl[0]),
+        pnl.iter().filter(|x| **x < 0).count(),
+        n
+    );
+}
+
+// Track basis and units moved by sell_part independently of the token ledger.
+// A zero bid must leave both parties untouched.
+fn sale(
+    m: &mut Market,
+    p: &mut Holding,
+    v: &mut Holding,
+    bps: i128,
+    protect: bool,
+    stats: &mut Metrics,
+) -> i128 {
+    let part = |x: i128| x * bps / 10_000;
+    let sold = Holding {
+        y: part(p.y),
+        n: part(p.n),
+        deposited: part(p.deposited),
+        ..Default::default()
+    };
+    let price = bid(m, &sold);
+    if price == 0 {
+        return 0;
+    }
+    assert!(price <= m.vault && price <= sold.deposited * 9 / 10);
+    // Experimental policy only. Credit claims that pay on BOTH outcomes
+    // and the timeout basis. No knowledge of the winning side is needed.
+    if protect {
+        let mut next = v.clone();
+        next.y += sold.y;
+        next.n += sold.n;
+        next.deposited += sold.deposited;
+        let held = position(m, &next);
+        let covered = min(next.deposited, min(held.if_yes, held.if_no));
+        if m.vault - price + covered < VAULT * 3 / 4 {
+            stats.capped += 1;
+            return 0;
+        }
+    }
+    p.y -= sold.y;
+    p.n -= sold.n;
+    p.deposited -= sold.deposited;
+    p.initial_yes -= part(p.initial_yes);
+    p.initial_no -= part(p.initial_no);
+    v.y += sold.y;
+    v.n += sold.n;
+    v.deposited += sold.deposited;
+    m.vault -= price;
+    price
+}
+
+fn run(template: &Market, flow: Flow, seed: u64, protect: bool, stats: &mut Metrics) {
+    let mut rng = Draw(seed);
+    let winner = rng.next(2) == 0;
+    let mut m = template.clone();
+    m.vault = VAULT;
+    m.vault_total = VAULT;
+    let mut users: [Holding; TRADERS] = Default::default();
+    let mut v = Holding::default();
+    let mut cash = SEED + VAULT;
+    for step in 0..STEPS {
+        let who = rng.next(TRADERS as u64) as usize;
+        let p = &mut users[who];
+        let old = m.clone();
+        let old_p = p.clone();
+        let draw = rng.next(100);
+        let chance = match flow {
+            Flow::Informed => 65,
+            Flow::Late if step >= 96 => 100,
+            Flow::OneSided => 100,
+            _ => 50,
+        };
+        let yes = if rng.next(100) < chance {
+            winner
+        } else {
+            !winner
+        };
+        let stake = (1 + rng.next(20) as i128) * X;
+        let slice = [2500, 5000, 10_000][rng.next(3) as usize];
+        let has_position = p.deposited > 0;
+        let sell = has_position
+            && match flow {
+                Flow::Rush => step >= 64,
+                Flow::Selective => {
+                    let pos = position(&m, p);
+                    let win = if winner { pos.yes_face } else { pos.no_face };
+                    bid(&m, p) > win
+                }
+                _ => draw < 15,
+            };
+        let take = !sell && has_position && (15..25).contains(&draw);
+        if sell {
+            let bought = sale(
+                &mut m,
+                p,
+                &mut v,
+                if matches!(flow, Flow::Selective) {
+                    10_000
+                } else {
+                    slice
+                },
+                protect,
+                stats,
+            );
+            if bought == 0 {
+                stats.denied += 1;
+            } else {
+                stats.sales += 1;
+            }
+            cash -= bought;
+        } else if take {
+            let amount = min(stake, p.deposited);
+            // Soroban rolls back both structs on a rejected hedge.
+            if release(&mut m, p, amount).is_err() {
+                *p = old_p;
+                m = old;
+                continue;
+            }
+            stats.releases += 1;
+            cash -= amount;
+        } else {
+            let floor = purchase(&mut m, p, yes, stake).unwrap();
+            let before = position(&old, &old_p);
+            let after = position(&m, p);
+            assert!(
+                if yes {
+                    after.yes_face - before.yes_face
+                } else {
+                    after.no_face - before.no_face
+                } >= floor
+            );
+            stats.buys += 1;
+            cash += stake;
+        }
+        assert_eq!(cash, m.reserve + m.vault);
+        if protect {
+            let held = position(&m, &v);
+            assert!(m.vault + min(v.deposited, min(held.if_yes, held.if_no)) >= VAULT * 3 / 4);
+        }
+        assert!(m.vault >= 0 && m.vault <= VAULT);
+        assert!(risk(&m, true) >= 0 && risk(&m, false) >= 0);
+        assert!(risk(&m, true) * risk(&m, false) >= risk(&old, true) * risk(&old, false));
+        let mut units = (0, 0);
+        let mut faces = (0, 0);
+        let mut refund = SEED;
+        for (i, h) in users.iter().chain(core::iter::once(&v)).enumerate() {
+            let after = position(&m, h);
+            if i != who {
+                let before = position(&old, h);
+                assert!(after.yes_face >= before.yes_face && after.no_face >= before.no_face);
+            }
+            assert!(h.deposited >= 0 && h.y >= 0 && h.n >= 0);
+            units.0 += h.y;
+            units.1 += h.n;
+            faces.0 += after.yes_face;
+            faces.1 += after.no_face;
+            refund += h.deposited;
+        }
+        assert_eq!(units, (m.yes_units, m.no_units));
+        assert_eq!(refund, m.reserve);
+        for dust in [m.yes_face - faces.0, m.no_face - faces.1] {
+            assert!((0..=TRADERS as i128).contains(&dust));
+            stats.max_dust = stats.max_dust.max(dust);
+        }
+    }
+    let lp = m.reserve - if winner { m.yes_face } else { m.no_face };
+    let held = position(&m, &v);
+    let vault = m.vault + if winner { held.if_yes } else { held.if_no };
+    assert!(lp >= SEED / 2 && vault >= 0);
+    stats.lp.push(lp - SEED);
+    stats.vault.push(vault - VAULT);
+    stats.combined.push(lp + vault - SEED - VAULT);
+}
+
+#[test]
+fn economics_scenarios() {
+    let w = World::new();
+    let template = w.c().market(&w.market());
+    for flow in [
+        Flow::Random,
+        Flow::Informed,
+        Flow::Late,
+        Flow::OneSided,
+        Flow::Rush,
+        Flow::Selective,
+    ] {
+        for protect in [false, true] {
+            let mut stats = Metrics::default();
+            for i in 0..RUNS {
+                run(&template, flow, 1147 + i as u64, protect, &mut stats);
+            }
+            println!(
+            "{flow:?} protect={protect} buys={} releases={} sales={} denied={} capped={} max_dust={} stroops",
+            stats.buys, stats.releases, stats.sales, stats.denied, stats.capped, stats.max_dust
+        );
+            assert!(stats.buys > 0 && stats.sales > 0);
+            distribution("LP", &mut stats.lp, SEED);
+            distribution("Vault", &mut stats.vault, VAULT);
+            distribution("Combined", &mut stats.combined, SEED + VAULT);
+        }
+    }
+}
+
+#[test]
+fn economics_cap_and_rounding() {
+    let w = World::new();
+    let template = w.c().market(&w.market());
+    for seed in [2, 3, X - 1, SEED, CAP / 2, CAP - 2] {
+        for yes in [true, false] {
+            let mut m = template.clone();
+            m.seeded = seed;
+            m.reserve = seed;
+            let mut p = Holding::default();
+            let mut q = Holding::default();
+            purchase(&mut m, &mut p, yes, 1).unwrap();
+            purchase(&mut m, &mut q, !yes, CAP - seed - 1).unwrap();
+            assert_eq!(m.reserve, CAP);
+            assert_eq!(purchase(&mut m, &mut q, yes, 1), Err(Error::MarketCap));
+            assert!(risk(&m, true) >= 0 && risk(&m, false) >= 0);
+            let a = position(&m, &p);
+            let b = position(&m, &q);
+            assert_eq!(a.deposited + b.deposited + seed, CAP);
+            assert_eq!(a.yes_face + b.yes_face, m.yes_face);
+            assert_eq!(a.no_face + b.no_face, m.no_face);
+        }
+    }
+}
+
+// The same trades settle three ways. Reconcile actual token movements,
+// separate pending escrow, multiple LPs and vault providers, and rounding.
+#[test]
+fn economics_custody() {
+    for result in [1, 2, 0] {
+        let w = World::new();
+        let c = w.c();
+        let id = w.market();
+        c.seed(&id, &w.bob, &(51 * X + 1));
+        c.fund_vault(&id, &w.lp, &(53 * X));
+        c.fund_vault(&id, &w.bob, &(27 * X));
+        w.e.ledger().set_timestamp(100);
+        let stuck = c.place_order(&id, &w.alice, &true, &X, &CAP, &450);
+        for i in 0..12 {
+            let yes = i % 3 != 0;
+            let owner = if yes { &w.alice } else { &w.bob };
+            let amount = (7 + i) * X;
+            let limit = c.quote(&id, &yes, &amount);
+            let num = c.place_order(&id, owner, &yes, &amount, &limit, &500);
+            assert_eq!(c.fill_order(&id, &num), limit);
+            let price = c.partial_quote(&id, owner, &5000);
+            if price > 0 {
+                assert_eq!(c.sell_part(&id, owner, &5000, &price), price);
+            }
+            let m = c.market(&id);
+            assert_eq!(w.balance(&w.orbit), m.reserve + m.vault + X);
+            assert!(c.try_fill_order(&id, &stuck).is_err());
+        }
+        w.e.ledger().set_timestamp(500);
+        if result == 0 {
+            w.e.ledger().set_timestamp(800);
+        } else {
+            c.resolve(&id, &(result == 1));
+        }
+        assert_eq!(c.cancel_order(&id, &stuck), X);
+        for owner in [&w.bob, &w.lp] {
+            c.collect(&id, owner);
+        }
+        for owner in [&w.lp, &w.alice, &w.bob] {
+            let p = c.position(&id, owner);
+            let due = match result {
+                1 => p.if_yes,
+                2 => p.if_no,
+                _ => p.seeded + p.deposited,
+            };
+            if due > 0 {
+                assert_eq!(c.claim(&id, owner), due);
+            }
+            assert!(c.try_claim(&id, owner).is_err());
+        }
+        let dust = w.balance(&w.orbit);
+        assert!((0..=5).contains(&dust));
+        let wallets = w.balance(&w.alice) + w.balance(&w.bob) + w.balance(&w.lp);
+        assert_eq!(wallets + dust, 30_000 * X);
+        println!("settlement={result} residue={dust} stroops");
+    }
+}

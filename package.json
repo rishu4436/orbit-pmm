@@ -16,7 +16,10 @@
     "test:ui": "node tests/ui.mjs",
     "worker": "node --use-env-proxy --import tsx rounds/service.ts",
     "worker:bundle": "node rounds/bundle.mjs",
-    "verify:v3": "node --use-env-proxy --import tsx chain/deploy-v3.ts --verify && node --use-env-proxy --import tsx chain/demo-v3.ts --verify"
+    "verify:v3": "node --use-env-proxy --import tsx chain/deploy-v3.ts --verify && node --use-env-proxy --import tsx chain/demo-v3.ts --verify",
+    "orders": "node --use-env-proxy --import tsx rounds/orders.ts --watch",
+    "orders:check": "node --use-env-proxy --import tsx rounds/orders.ts --check",
+    "stress": "cargo test --locked --manifest-path contract/Cargo.toml economics_ -- --nocapture --test-threads=1"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^6.0.1",
