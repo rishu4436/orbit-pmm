@@ -1,11 +1,12 @@
 # Stellar Testnet adapter
 
-Orbit reads all three Testnet deployments. The five original markets use v1. They remain available through the Pilot filter and support buying and claiming. Orbit v2 has its own market IDs, accounts, receipts and liquidity. The app keys markets by both contract version and ID. New markets created in the app use [v3](v3.json). See the [operator guide](../contract/README.md) for independent v3 setup, TTL extension and future resolutions. The v2 pilot instructions below refer to the original [v2 release](https://github.com/rishu4436/orbit-pmm/tree/5d2b202da6db23dde326c821325b0bf2add1ea94).
+Orbit reads all four Testnet deployments. The five original markets use v1. They remain available through the Pilot filter and support buying and claiming. Orbit v2 has its own market IDs, accounts, receipts and liquidity. The app keys markets by both contract version and ID. New markets created in the app use [v4](v4.json). See the [operator guide](../contract/README.md) for independent v3 setup, TTL extension and future resolutions. The v2 pilot instructions below refer to the original [v2 release](https://github.com/rishu4436/orbit-pmm/tree/5d2b202da6db23dde326c821325b0bf2add1ea94).
 
 ## Verify the deployment
 
 Run the commands below from the project root using Node 24 and `npm ci`.
 
+- `npm run verify:v4` checks the deployed Wasm, constructor arguments and [receipts](v4-receipts.json) against the public Testnet records.
 - `node --use-env-proxy --import tsx chain/verify.ts` checks the public v2 module digest, pilot and QA transaction confirmations, then reconciles the QA settlement and refund. RPC retains past transactions for a limited period.
 - `node --use-env-proxy --import tsx chain/archive.ts` refreshes the launch snapshot of markets and public receipts. The browser requests ledger state, wallet positions and fresh events after loading. The saved snapshot is for browsing while disconnected.
 - `npm test` includes an offline replay of v2 payout floors and historical chart odds from pilot trades.

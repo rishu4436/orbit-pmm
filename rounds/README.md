@@ -9,6 +9,10 @@ npm run rounds
 
 The first command checks XLM and BTC prices, historical lookups, timestamps, precision, cadence and network without sending transactions. The second runs a separate worker. Keep it running independently of the website. Stop it with Ctrl+C. Each worker generates its own temporary Testnet account in memory and funds it through Friendbot.
 
+## V4 workers
+
+Use `ORBIT_WORKER_VERSION=4` for the [v4 contract](../chain/v4.json). V4 uses the same intervals and worker commands documented below. The public jobs are paused.
+
 ## V3 intervals
 
 Set `ORBIT_WORKER_VERSION=3` to target `chain/v3.json`. Set `ORBIT_ROUND_SECONDS` to `300`, `900` (default), `3600` or `86400` for five-minute, quarter-hour, hourly or daily rounds. The worker rejects unsupported combinations at startup. V2 accepts only `900`.
@@ -46,7 +50,7 @@ Run `npm run escrow` separately to sponsor settlement of outcome pledges on Test
 
 ## V3 limit orders
 
-The [order worker](orders.ts) targets only the v3 Testnet contract pinned in `chain/v3.json`. Run it separately from the hosted service or as part of the combined v3 worker.
+The [order worker](orders.ts) defaults to the v3 Testnet contract pinned in `chain/v3.json`. Set `ORBIT_WORKER_VERSION=4` to scan v4. Each process targets a single version.
 
 | Command | Effect |
 | --- | --- |

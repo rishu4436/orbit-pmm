@@ -16,6 +16,12 @@ The [v2 contract](https://stellar.expert/explorer/testnet/contract/CAFQYV344HMRX
 
 **Try it** with **Connect wallet → Temporary wallet**. Select an open v3 market, review the minimum winning payout, submit a prediction and open **Your payout → Payout receipt**. This pilot uses free test XLM and demonstration wallets. A losing prediction can pay zero.
 
+## Verify v4 without a wallet
+
+The [v4 contract](https://stellar.expert/explorer/testnet/contract/CB75BWQ356D3REVECKJCOORRFAM2QBWI34O7SWQ3GJWMXZOWJR5CPPO2) is `CB75BWQ356D3REVECKJCOORRFAM2QBWI34O7SWQ3GJWMXZOWJR5CPPO2`. Stellar Testnet confirmed the [Wasm upload](https://stellar.expert/explorer/testnet/tx/8fc64f4825fe9d6f87d5b99c28ae7ce277075bcc2c3ca503cde62c553f211dea) at ledger 6518102 and [contract creation](https://stellar.expert/explorer/testnet/tx/ec83847422598a593705fc6e41f5331b1b218464ed4187e6d4d2694e6c23342d) at 6518103. [Deployment receipts](chain/v4-receipts.json)
+
+New markets use v4. The app still reads v1–v3 markets on their original contracts. [Try the v4 simulator](https://orbitpmm.vercel.app/#v4) without a wallet to see how fees, order size and available exits vary with market conditions. The simulator uses hypothetical trades. Hosted automation is paused. See the [economic stress tests](docs/v4-economics.md) for the trade-offs between protection and execution.
+
 ## Verify v3 without a wallet
 
 1. Open the [live app](https://orbitpmm.vercel.app/). Choose **Compare pools** and select each of the three recorded trades. The mint line comes from actual Orbit payouts on Stellar Testnet. The dashed line models a fee-free pari-mutuel pool with the same purchases and an even split of initial liquidity. Either method can pay more depending on the trades.

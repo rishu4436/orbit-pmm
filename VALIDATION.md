@@ -1,4 +1,12 @@
-# Orbit PMM v3 · Testnet results
+# Orbit PMM v4 · Testnet results
+
+The [v4 contract](https://stellar.expert/explorer/testnet/contract/CB75BWQ356D3REVECKJCOORRFAM2QBWI34O7SWQ3GJWMXZOWJR5CPPO2) is `CB75BWQ356D3REVECKJCOORRFAM2QBWI34O7SWQ3GJWMXZOWJR5CPPO2`. Stellar Testnet confirmed the [Wasm upload](https://stellar.expert/explorer/testnet/tx/8fc64f4825fe9d6f87d5b99c28ae7ce277075bcc2c3ca503cde62c553f211dea) at ledger 6518102 and [contract creation](https://stellar.expert/explorer/testnet/tx/ec83847422598a593705fc6e41f5331b1b218464ed4187e6d4d2694e6c23342d) at 6518103. [Deployment receipts](chain/v4-receipts.json)
+
+On December 30, 2026 the verifier matched the deployed Wasm byte for byte against the tested release. Its SHA-256 digest is `ec7b09ff9ab439af84056c3c53f7d2d3c9dbb60027a33e38dfeee9dc486ece3e`. The network accepted a read-only simulation of v4 market creation. There were no v4 markets at launch. The initial snapshot preserved 40 earlier markets and 353 events.
+
+Run `npm run verify:v4` to check the public release. See [the economic report](docs/v4-economics.md) for local simulations and assumptions.
+
+## Orbit PMM v3 · Testnet results
 
 On December 29, 2026 the read-only verifier matched the deployed module and verified all 80 recorded market transactions on Stellar Testnet. Both native and Wasm suites passed 19 tests each. The website passed 49 tests and responsive Chromium checks from 320 to 1800 pixels. A separate browser session placed a 1 test XLM limit order on market 1, canceled it and verified the refund status.
 

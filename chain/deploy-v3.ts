@@ -21,7 +21,7 @@ if (
 ) {
   throw Error('Use --verify or --deploy, optionally followed by an output directory.')
 }
-const dir = cfg[1] ?? (v4 ? 'release/v4' : 'chain')
+const dir = cfg[1] ?? (v4 && cfg[0] === '--deploy' ? 'release/v4' : 'chain')
 const manifest = join(dir, version + '.json')
 const proof = join(dir, version + '-receipts.json')
 const binary = v4

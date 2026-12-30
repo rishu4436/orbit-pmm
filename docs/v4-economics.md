@@ -1,6 +1,6 @@
 # Orbit v4 pricing and stress results
 
-V4 is a separate Soroban contract staged for Stellar Testnet. The public app still uses v3. Existing balances, orders and settlements stay on their original contracts. The blank [v4 manifest](../chain/v4.json) disables v4 creation and worker selection until a deployment is configured.
+[V4](../chain/v4.json) is a separate Soroban contract on Stellar Testnet. The app creates new markets on v4. Existing balances, orders and settlements stay on their original contracts. [Verify the release](../VALIDATION.md).
 
 ## Try the simulator
 
@@ -54,4 +54,4 @@ npm run check:v4
 
 The [release check](../scripts/check-v4.sh) runs native tests, builds release Wasm, reruns client tests with that Wasm in the local Soroban host, runs TypeScript tests and builds the app. The high-volume simulations always use the native pricing functions. No signing key or worker is needed. The [GitHub Actions workflow](../.github/workflows/economics.yml) runs the check on pushes and pull requests once published. For browser tests, serve the build with `npm run preview` and run `npm run test:ui` with Chromium available.
 
-The separate `npm run deploy:v4` command creates public Stellar Testnet transactions. It reruns the entire gate before contacting Friendbot or signing and verifies the deployed Wasm and receipts. It writes to the ignored `release/v4/` directory and refuses to overwrite existing receipts. Use `npm run verify:v4` to recheck that directory. Promotion requires copying the verified v4 manifest and receipts to `chain/`, running the checks again and releasing the app separately. The worker can target the new contract with `ORBIT_WORKER_VERSION=4` only after promotion. These steps do not migrate v3 markets. The GitHub workflow has no deployment or worker startup step.
+Use `npm run verify:v4` for the published deployment in `chain/`. It is read-only. For a new deployment, `npm run deploy:v4` creates public Testnet transactions after running the gate. It checks the uploaded Wasm and receipts, writes into the ignored `release/v4/` directory and refuses to overwrite receipts. Run `npm run verify:v4 -- release/v4` to verify that directory. The worker can target the published contract with `ORBIT_WORKER_VERSION=4`. The GitHub workflow has no deployment or worker startup step.

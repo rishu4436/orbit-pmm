@@ -1,8 +1,21 @@
-# Orbit PMM v3 · Stellar Testnet
+# Orbit PMM v4 · Stellar Testnet
 
 All prices i128 14 decimals Reflector, amounts i128 stroops (1 XLM = 10^7), timestamps u64 Unix seconds, ids u32 starting at 1. Argument order below. Addresses are Address type. All writes naming user require their auth except claim, collect, execute, which anyone may trigger to pay the named owner. All amounts positive, max reserve 10 million test XLM. No transfers are required for read functions.
 
 See [build instructions, tested examples and accounting](contract/README.md). The [v3 deployment](chain/v3.json) supports the shared calls and the additional methods below. The [v2 deployment](chain/deployment.json) supports only the shared calls. Both deployments use independent market IDs.
+
+## V4 additions
+
+The [v4 deployment](chain/v4.json) keeps the v3 methods. Its [pricing and risk controls](docs/v4-economics.md) override the earlier fixed pricing rules. All new rates are in basis points. The first vault deposit selects the protected fraction, defaulting to 7500 through `fund_vault`.
+
+```text
+terms(id:u32, user:Address, yes:bool) -> Terms
+quote_for(id:u32, user:Address, yes:bool, amount:i128) -> Entry
+exit_offer(id:u32, user:Address, bps:u32) -> Offer
+fund_protected(id:u32, user:Address, amount:i128, floor_bps:u32)
+```
+
+Use `terms.closes_at` as the last permitted order expiry. Trading ends before resolution can begin. The contract recalculates fees, liquidity and wallet limits when an order fills. The [Rust definitions](contract-v4/src/pricing.rs) specify return fields.
 
 ## V3 additions
 
