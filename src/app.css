@@ -685,7 +685,7 @@ dialog:has(.walkthrough) {
   width: 100%;
   display: block;
   border-radius: 12px;
-  aspect-ratio: 16/10;
+  aspect-ratio: 16/9;
   margin-bottom: 23px;
   max-height: 54vh;
 }

@@ -1,5 +1,6 @@
 import { chromium } from 'playwright'
 import { existsSync } from 'node:fs'
+import demo from '../chain/demo-v4.json' with { type: 'json' }
 import assert from 'node:assert/strict'
 const url = process.env.ORBIT_URL || 'http://localhost:3000/'
 const browser = await chromium.launch({
@@ -53,8 +54,53 @@ try {
   await btn('Close').click()
   await btn('Explore markets').click()
   await btn('How it works').first().click()
-  for (let n = 0; n < 6; n++) await btn('Next trade step').click()
-  assert.match(await p.locator('.guidedSteps').innerText(), /3 test XLM/)
+  const video = p.locator('video.walkthrough')
+  assert.equal(await video.getAttribute('src'), '/demo.mp4')
+  assert.equal(await video.getAttribute('poster'), '/demo-cover.jpg')
+  assert.equal(
+    await video.locator('track[kind="captions"][srclang="en"]').getAttribute('src'),
+    '/demo.vtt',
+  )
+  assert.ok(await video.evaluate((el) => el.controls && el.paused && !el.autoplay && !el.muted))
+  if (await video.evaluate((el) => el.canPlayType('video/mp4; codecs="avc1.640028, mp4a.40.2"'))) {
+    await video.evaluate(async (el) => {
+      el.textTracks[0].mode = 'hidden'
+      await el.play()
+    })
+    await p.waitForFunction(() => {
+      const v = document.querySelector('video.walkthrough')
+      return v.currentTime > 0 && v.textTracks[0].cues?.length > 0
+    })
+    const duration = await video.evaluate((el) => {
+      el.pause()
+      return el.duration
+    })
+    assert.ok(duration >= 180 && duration <= 240)
+  }
+  const guide = p.locator('.guidedSteps')
+  assert.ok(await btn('Previous trade step').isDisabled())
+  const steps = ['order', 'fill', 'sale', 'proposal', 'challenge', 'ruling', 'claim']
+  for (const [index, step] of steps.entries()) {
+    if (index) await btn('Next trade step').click()
+    const entry = demo.transactions[step]
+    assert.equal(
+      await guide.getByRole('link', { name: 'Transaction' }).getAttribute('href'),
+      entry.link,
+    )
+    assert.ok((await guide.innerText()).includes(entry.ledger.toLocaleString('en-US')))
+  }
+  assert.ok(await btn('Next trade step').isDisabled())
+  assert.ok((await guide.innerText()).includes(String(demo.result.netBeforeNetworkFeesXLM)))
+  assert.equal(
+    await guide.getByText('See the receipt').getAttribute('href'),
+    new URL(demo.markets[2].receipt).hash,
+  )
+  assert.equal(await guide.getByText('See the ruling').getAttribute('href'), '#market/4/3')
+  for (const width of [320, 390, 768, 1440]) {
+    await p.setViewportSize({ width, height: 900 })
+    assert.deepEqual(await layout(), [], 'guide overflow at ' + width)
+  }
+  await p.setViewportSize({ width: 1800, height: 900 })
   await btn('Got it').click()
   await p.locator('.marketCard .save').first().click()
   await btn('Saved').click()
@@ -102,6 +148,16 @@ try {
   await p.locator('.trail a').first().waitFor()
   assert.match(await p.locator('dialog').innerText(), /0.1969022/)
   await btn('Close').click()
+  for (const [market, amount, event] of [
+    [1, '36.0889 XLM', demo.transactions['btc-orange']],
+    [3, '26.7359 XLM', demo.transactions.sale],
+  ]) {
+    await p.goto(new URL(`#market/4/${market}/receipt/${demo.accounts.blue}`, url).href)
+    const receipt = p.getByRole('dialog', { name: 'Payout receipt' })
+    await receipt.locator(`.trail a[href="${event.link}"]`).waitFor()
+    assert.ok((await receipt.innerText()).includes(amount))
+    await btn('Close').click()
+  }
   await p.locator('nav a[href="#portfolio"]').click()
   await p.locator('.empty .primary').click()
   assert.equal(await p.locator('.walletOption').count(), 3)

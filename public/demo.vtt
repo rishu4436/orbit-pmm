@@ -1,0 +1,235 @@
+WEBVTT
+
+00:00:00.570 --> 00:00:02.750
+Imagine you picked the right side
+
+00:00:02.790 --> 00:00:05.330
+of a prediction market, early.
+
+00:00:05.370 --> 00:00:08.690
+Then a crowd piles in behind you.
+
+00:00:08.730 --> 00:00:11.700
+Should that make your winning payout smaller?
+
+00:00:11.740 --> 00:00:14.910
+We built Orbit PMM on Stellar
+
+00:00:14.950 --> 00:00:17.760
+because we think the answer is no.
+
+00:00:18.100 --> 00:00:20.130
+Look at these three trades.
+
+00:00:20.170 --> 00:00:24.460
+Someone puts 20 test XLM on No.
+
+00:00:24.500 --> 00:00:29.980
+If they’re right, they’ll get about 37.55 back.
+
+00:00:30.020 --> 00:00:32.210
+Now someone buys Yes.
+
+00:00:32.250 --> 00:00:34.440
+Part of the fee goes to the other side,
+
+00:00:34.480 --> 00:00:36.960
+so that first payout actually grows.
+
+00:00:37.280 --> 00:00:38.880
+Here’s the interesting bit.
+
+00:00:38.920 --> 00:00:41.350
+Another hundred comes in on No.
+
+00:00:41.390 --> 00:00:45.330
+In the shared pool model, the purple line drops.
+
+00:00:45.370 --> 00:00:48.190
+On Orbit, the green line stays put.
+
+00:00:48.230 --> 00:00:49.680
+That’s the protection.
+
+00:00:49.720 --> 00:00:51.520
+You still have to be right.
+
+00:00:51.560 --> 00:00:54.760
+If you lose, you can lose your entire stake.
+
+00:00:55.060 --> 00:00:56.650
+Let’s try a new market.
+
+00:00:56.690 --> 00:00:59.770
+Will Bitcoin close at $60,000 or higher
+
+00:00:59.810 --> 00:01:01.910
+on February 10th?
+
+00:01:01.950 --> 00:01:04.070
+Before I pick a side, I can check
+
+00:01:04.110 --> 00:01:06.120
+which exchange we’re using
+
+00:01:06.160 --> 00:01:08.830
+and exactly what counts as a close.
+
+00:01:08.870 --> 00:01:11.330
+A quick spike above the price
+
+00:01:11.370 --> 00:01:14.160
+during the day wouldn’t be enough.
+
+00:01:14.520 --> 00:01:18.280
+Here’s the receipt for 20 test lumens on Yes.
+
+00:01:18.320 --> 00:01:21.580
+Each row links to a Stellar transaction.
+
+00:01:21.620 --> 00:01:24.350
+You can see the credit from the No buyer,
+
+00:01:24.390 --> 00:01:28.230
+and what happened when someone else joined our side.
+
+00:01:28.270 --> 00:01:31.560
+You can check all of this without connecting a wallet.
+
+00:01:31.940 --> 00:01:35.380
+What if I need some money back before the market closes?
+
+00:01:35.420 --> 00:01:38.890
+With Take Back, I trade some potential winnings
+
+00:01:38.930 --> 00:01:42.860
+for funds I can reinvest in another market.
+
+00:01:42.900 --> 00:01:45.620
+Or, if the vault has enough liquidity,
+
+00:01:45.660 --> 00:01:48.360
+I can sell a slice of my position.
+
+00:01:48.670 --> 00:01:51.320
+Here’s a limit order on the new contract.
+
+00:01:51.360 --> 00:01:53.090
+The trader set a minimum payout
+
+00:01:53.130 --> 00:01:55.490
+and deposited 20 test lumens.
+
+00:01:55.530 --> 00:01:57.890
+A second wallet submitted the fill.
+
+00:01:57.930 --> 00:02:00.590
+Then the trader sold a quarter of the position.
+
+00:02:00.630 --> 00:02:02.680
+The rest stayed open.
+
+00:02:02.720 --> 00:02:06.160
+So, who decides whether it pays out?
+
+00:02:06.560 --> 00:02:08.490
+For this exercise, we picked a question
+
+00:02:08.530 --> 00:02:10.420
+with a verifiable answer.
+
+00:02:10.460 --> 00:02:13.220
+When did our contract go live?
+
+00:02:13.260 --> 00:02:15.070
+One wallet proposed Yes.
+
+00:02:15.110 --> 00:02:16.630
+Another challenged it.
+
+00:02:16.670 --> 00:02:20.200
+Was that the code upload, or the actual deployment?
+
+00:02:20.240 --> 00:02:23.590
+The arbiter checked the record and confirmed Yes.
+
+00:02:23.630 --> 00:02:26.560
+Here’s the trader’s payout, right on the ledger.
+
+00:02:27.010 --> 00:02:29.620
+Now, there’s a trade-off here.
+
+00:02:29.660 --> 00:02:32.020
+Let me show you in the simulator.
+
+00:02:32.060 --> 00:02:34.420
+When I raise the vault’s protection
+
+00:02:34.460 --> 00:02:37.420
+from 75 to 90 percent,
+
+00:02:37.460 --> 00:02:39.520
+watch the size of the exit.
+
+00:02:39.560 --> 00:02:42.330
+I could sell the whole position a moment ago.
+
+00:02:42.370 --> 00:02:44.660
+Now I can sell just under half.
+
+00:02:44.700 --> 00:02:46.560
+The rest has to wait.
+
+00:02:46.780 --> 00:02:50.190
+The contract also adjusts fees and order limits
+
+00:02:50.230 --> 00:02:53.540
+as the market moves and the deadline gets closer.
+
+00:02:53.580 --> 00:02:57.770
+We tested those rules in over 3,000 simulated markets
+
+00:02:57.810 --> 00:02:59.880
+to see what traders give up.
+
+00:02:59.920 --> 00:03:02.510
+In a rush to sell, for instance,
+
+00:03:02.550 --> 00:03:05.560
+most exit requests went unfilled.
+
+00:03:07.460 --> 00:03:08.920
+You can open the discussion,
+
+00:03:08.960 --> 00:03:11.230
+check the trade behind a prediction,
+
+00:03:11.270 --> 00:03:13.980
+and look up the trader’s history.
+
+00:03:14.020 --> 00:03:16.760
+If you agree, open your own ticket.
+
+00:03:16.800 --> 00:03:20.560
+You’ll see a fresh quote before you decide whether to sign.
+
+00:03:20.880 --> 00:03:23.030
+You can try Orbit in your browser,
+
+00:03:23.070 --> 00:03:27.090
+or download the Android app directly from the home page.
+
+00:03:27.130 --> 00:03:29.350
+We’re on Stellar Testnet.
+
+00:03:29.390 --> 00:03:33.680
+A temporary wallet gets you started with free test lumens.
+
+00:03:33.720 --> 00:03:36.110
+Pick a market, make a prediction,
+
+00:03:36.150 --> 00:03:38.170
+and follow the receipt.
+
+00:03:38.210 --> 00:03:39.590
+That’s Orbit.

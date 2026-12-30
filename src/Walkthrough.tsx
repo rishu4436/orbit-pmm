@@ -1,58 +1,61 @@
 import { useState } from 'react'
 import { ArrowUpRight, ChevronLeft, ChevronRight } from 'lucide-react'
+import demo from '../chain/demo-v4.json'
+import deployment from '../chain/v4-receipts.json'
 import { LinkOut } from './visual'
-import type { Snapshot } from './model'
-import { explorer, stamp } from './util'
+import { explorer, fmt } from './util'
 
+const { transactions: tx, result, accounts } = demo
+const amount = (value: number) => fmt(value, 7) + ' test XLM'
+const market = '#market/4/' + tx.order.market
+const created = fmt(deployment.receipts.deploy.ledger, 0)
+const uploaded = fmt(deployment.receipts.wasm.ledger, 0)
 const sequence = [
   [
-    'filled',
-    'A limit order fills',
-    'A trader deposits 20 test XLM for Yes. The trader fills the order once its minimum payout is met.',
+    tx.order,
+    'A trader places a Yes limit order',
+    `The trader puts ${amount(result.orderXLM)} in escrow. The order can fill only if a Yes win would pay at least ${amount(result.minimumXLM)}.`,
   ],
   [
-    'partial',
-    'A quarter of the position sells',
-    'The exit vault buys 25% of the trader’s position for 4.5 XLM. The rest stays exposed to the result.',
+    tx.fill,
+    'Another wallet submits the fill',
+    `The contract checks the minimum and spends the escrowed stake. The trader now holds a claim worth ${amount(result.filledXLM)} if Yes wins.`,
   ],
   [
-    'propose',
-    'The creator proposes Yes',
-    'The question is whether Orbit v3 deployed at ledger 6,508,349. The proposal cites the deployment transaction.',
+    tx.sale,
+    `The trader sells ${result.soldPct}%`,
+    `The funded exit vault pays ${amount(result.cashXLM)} immediately. The remaining position pays ${amount(result.remainingPayoutXLM)} if Yes wins.`,
   ],
   [
-    'dispute',
-    'Another wallet challenges',
-    'The challenge asks whether the ledger refers to the earlier code upload or the actual contract creation.',
+    tx.proposal,
+    'The resolver proposes Yes',
+    `The question asks whether Orbit v4 was created on Stellar Testnet at ledger ${created}. The resolver cites the contract creation transaction.`,
   ],
   [
-    'ruling',
+    tx.challenge,
+    'A second wallet challenges the result',
+    'The challenger asks the arbiter to distinguish two transactions. Uploading the contract code happened before creating the contract itself.',
+  ],
+  [
+    tx.ruling,
     'The arbiter confirms Yes',
-    'The evidence distinguishes the two transactions. The arbiter confirms that the contract was created at ledger 6,508,349.',
+    `Stellar recorded the code upload at ledger ${uploaded} and the contract creation at ${created}. The creation ledger decides this market.`,
   ],
   [
-    'claim',
-    'The remaining position pays out',
-    'The trader claims 26.9747898 XLM. Including the earlier sale, the 20 XLM prediction earned 11.4747898 XLM before fees.',
-  ],
-  [
-    'execute',
-    'The pledge is released',
-    'The result also releases 3 test XLM from a separate escrow to the designated recipient.',
+    tx.claim,
+    'The trader claims the remaining payout',
+    `The wallet receives ${amount(result.remainingPayoutXLM)}. Adding the earlier sale and subtracting the stake leaves ${amount(result.netBeforeNetworkFeesXLM)} before network fees.`,
   ],
 ] as const
-export function Walkthrough({ s }: { s: Snapshot }) {
+
+export function Walkthrough({ close }: { close: () => void }) {
   const [index, show] = useState(0)
-  const [action, label, note] = sequence[index]
-  const history = s.activity.filter((e) => e.id === 8 && e.version === 3)
-  const holder = history.find((x) => x.action === 'partial')?.address
-  const row = history.find((e) => e.action === action && (action !== 'claim' || e.address === holder))
-  if (!row || !holder) return null
+  const [row, label, note] = sequence[index]
   return (
-    <div className="guidedSteps">
+    <section className="guidedSteps" aria-label="Testnet trade replay">
       <div className="line">
         <small>
-          Testnet replay · {index + 1} / {sequence.length}
+          V4 replay · {index + 1} / {sequence.length}
         </small>
         <div className="row">
           <button
@@ -73,20 +76,25 @@ export function Walkthrough({ s }: { s: Snapshot }) {
           </button>
         </div>
       </div>
-      <h3>{label}</h3>
-      <p>{note}</p>
+      <div aria-live="polite" aria-atomic="true">
+        <h3>{label}</h3>
+        <p>{note}</p>
+      </div>
       <div className="line">
-        <small>{stamp(row.time)}</small>
+        <small>Ledger {fmt(row.ledger, 0)}</small>
         <LinkOut href={explorer('tx', row.hash)}>Transaction</LinkOut>
       </div>
       <div className="line">
-        <a href="#market/3/8">
+        <a href={market} onClick={close}>
           See the ruling <ArrowUpRight size={14} />
         </a>
-        <a href={'#market/3/8/receipt/' + holder}>
+        <a href={market + '/receipt/' + accounts.blue} onClick={close}>
           See the receipt <ArrowUpRight size={14} />
         </a>
+        <LinkOut href="https://github.com/rishu4436/orbit-pmm/blob/main/chain/demo-v4.json">
+          GitHub evidence
+        </LinkOut>
       </div>
-    </div>
+    </section>
   )
 }

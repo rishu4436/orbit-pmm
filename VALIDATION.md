@@ -2,7 +2,17 @@
 
 The [v4 contract](https://stellar.expert/explorer/testnet/contract/CB75BWQ356D3REVECKJCOORRFAM2QBWI34O7SWQ3GJWMXZOWJR5CPPO2) is `CB75BWQ356D3REVECKJCOORRFAM2QBWI34O7SWQ3GJWMXZOWJR5CPPO2`. Stellar Testnet confirmed the [Wasm upload](https://stellar.expert/explorer/testnet/tx/8fc64f4825fe9d6f87d5b99c28ae7ce277075bcc2c3ca503cde62c553f211dea) at ledger 6518102 and [contract creation](https://stellar.expert/explorer/testnet/tx/ec83847422598a593705fc6e41f5331b1b218464ed4187e6d4d2694e6c23342d) at 6518103. [Deployment receipts](chain/v4-receipts.json)
 
-On December 30, 2026 the verifier matched the deployed Wasm byte for byte against the tested release. Its SHA-256 digest is `ec7b09ff9ab439af84056c3c53f7d2d3c9dbb60027a33e38dfeee9dc486ece3e`. The network accepted a read-only simulation of v4 market creation. There were no v4 markets at launch. The initial snapshot preserved 40 earlier markets and 353 events.
+On December 30, 2026 the verifier matched the deployed Wasm byte for byte against the tested release. Its SHA-256 digest is `ec7b09ff9ab439af84056c3c53f7d2d3c9dbb60027a33e38dfeee9dc486ece3e`. The network accepted a read-only simulation of v4 market creation. The initial deployment preceded the first three v4 markets.
+
+## Three v4 markets and 25 Testnet transactions
+
+On December 30, 2026 the [read-only verifier](chain/verify-demo-v4.ts) confirmed all 25 [recorded transactions](chain/demo-v4.json), including two storage lifetime extensions. It checks the contract and market identities, order conditions, sale, dispute and final claim. Run `npm ci` and `npm run verify:demo` to repeat the checks. The verifier reports transactions outside the RPC retention window separately.
+
+- [Market 1](https://orbitpmm.vercel.app/#market/4/1) recorded a 20 XLM Yes trade with a 35.6479061 XLM winning payout. A 30 XLM No trade raised it to 36.0889061 XLM. A 15 XLM Yes purchase left it unchanged.
+- [Market 2](https://orbitpmm.vercel.app/#market/4/2) recorded opposing predictions on a Node.js release, with links to the official release source and rules.
+- [Market 3](https://orbitpmm.vercel.app/#market/4/3) used a known deployment ledger to exercise the full dispute process. The trader placed a 20 XLM order, sold 25% for 4.243 XLM and claimed 26.7359295 XLM after a ruling. One operator controlled the demo wallets. All amounts are test XLM.
+
+## Contract verification
 
 Run `npm run verify:v4` to check the public release. See [the economic report](docs/v4-economics.md) for local simulations and assumptions.
 

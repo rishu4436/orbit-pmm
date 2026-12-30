@@ -28,7 +28,8 @@
     "test:social": "node tests/social-ui.mjs",
     "build:api": "esbuild server/handler.ts --bundle --platform=node --format=esm --packages=external --outfile=server/production.mjs",
     "build:android": "bash scripts/mobile-build.sh",
-    "test:mobile": "node tests/mobile-ui.mjs"
+    "test:mobile": "node tests/mobile-ui.mjs",
+    "verify:demo": "node --use-env-proxy --import tsx chain/verify-demo-v4.ts"
   },
   "dependencies": {
     "@capacitor/android": "^8.7.2",

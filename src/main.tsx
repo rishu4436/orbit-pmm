@@ -83,38 +83,40 @@ const walletList = native
 function Guide({ close }: { close: () => void }) {
   return (
     <>
-      <Walkthrough s={initial as Snapshot} />
       <video
         className="walkthrough"
         aria-label="Captioned Orbit Testnet walkthrough"
         src="/demo.mp4"
-        poster="/ring.webp"
+        poster="/demo-cover.jpg"
         controls
         playsInline
         preload="metadata"
-        autoPlay
-        muted
-      />
+      >
+        <track kind="captions" src="/demo.vtt" srcLang="en" label="English" />
+        <a href="/demo.mp4">Open the narrated demo</a>
+      </video>
       <p className="guideCaption">
-        Recorded v2 walkthrough · New v3 markets include limit orders and challenges.
+        Follow a real Stellar Testnet order from escrow to payout. This exercise used a known outcome
+        and demo wallets controlled by one operator.
       </p>
+      <Walkthrough close={close} />
       <div className="guide">
         {(
           [
             [
               ShieldCheck,
               'Choose Yes or No',
-              'Your quote shows the minimum payout if you win. Later buys on your side can’t dilute it. A losing prediction pays zero.',
+              'Check the minimum winning payout before signing. Once the trade fills, later purchases on your side can’t dilute your claim. A losing prediction can pay zero.',
             ],
             [
               ArrowUpRight,
               'Earn from the other side',
-              'On v2 and v3, 5% of each stake rewards the other side and opening liquidity. V4 adjusts the fee with market conditions. Follow the credits in your portfolio.',
+              'When a buyer takes the other side, part of the trading fee can increase your winning payout. V4 adjusts fees with market imbalance, price moves and time to close.',
             ],
             [
               ArrowDownToLine,
               'Take Back or cash out',
-              'When eligible, recover part of your stake in exchange for some possible winnings. On v3 and v4, sell any percentage to a funded exit vault at its quoted discount.',
+              'Take Back trades some potential winnings for available funds. A vault may also offer to buy part or all of your position. Its inventory and loss limit can restrict the sale.',
             ],
             [
               ArrowRightLeft,
@@ -124,7 +126,7 @@ function Guide({ close }: { close: () => void }) {
             [
               Clock3,
               'Claim after settlement',
-              'Reflector prices settle timed rounds. Reviewed markets accept challenges before a decision becomes final. If the deadline passes with no result, claim your remaining deposit.',
+              'Reviewed markets allow challenges before a result becomes final. After settlement, claim any winnings. If the deadline passes without a result, you can claim a refund of your remaining deposit.',
             ],
           ] as const
         ).map(([Icon, name, text]) => (
