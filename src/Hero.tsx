@@ -192,16 +192,14 @@ export function Hero({ s, guide, explore }: { s: Snapshot; guide: () => void; ex
       </div>
       <div className="launchCopy">
         <div className="launchEyebrow">
-          <Stellar size={16} /> Stellar Testnet · Prediction markets
+          <Stellar size={16} /> Stellar Testnet · Social predictions
         </div>
         <h1>
           Predict early.
           <br />
           <span>Keep your upside.</span>
         </h1>
-        <p>
-          Lock in a minimum payout if you win. When traders take the other side, your payout can grow.
-        </p>
+        <p>Lock in a minimum payout if you win. Follow traders and verify their trades on Stellar.</p>
         <div className="row launchActions">
           <button className="primary" onClick={explore}>
             Explore markets <ArrowRight size={17} />

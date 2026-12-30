@@ -1,4 +1,4 @@
-import { Keypair, TransactionBuilder, type Transaction } from '@stellar/stellar-sdk'
+import { hash, Keypair, TransactionBuilder, type Transaction } from '@stellar/stellar-sdk'
 import { Buffer } from 'buffer'
 import type { Wallet, WalletMode } from './model'
 import { network, server, wait } from './ledger'
@@ -128,4 +128,29 @@ export async function sign(tx: Transaction, wallet: Wallet) {
     throw Error('Reconnect your wallet to sign.')
   tx.sign(sessionKey)
   return tx
+}
+
+export async function signSocial(wallet: Wallet, message: string) {
+  if (!message.startsWith('Orbit PMM social · Stellar Testnet\n' + location.origin + '\n'))
+    throw Error('Invalid Orbit action.')
+  const digest = hash(Buffer.from('Stellar Signed Message:\n' + message))
+  if (wallet.mode === 'freighter') {
+    const api = await import('@stellar/freighter-api')
+    const result = await api.signMessage(message, {
+      address: wallet.address,
+      networkPassphrase: network,
+    })
+    if (result.error || !result.signedMessage || result.signerAddress !== wallet.address)
+      throw Error('Message signing cancelled.')
+    const sig =
+      typeof result.signedMessage === 'string'
+        ? Buffer.from(result.signedMessage, 'base64')
+        : Buffer.from(result.signedMessage)
+    if (!Keypair.fromPublicKey(wallet.address).verify(digest, sig))
+      throw Error('Freighter could not confirm this message.')
+    return sig.toString('base64')
+  }
+  if (wallet.mode === 'passkey' && !sessionKey) sessionKey = await unlockPasskey()
+  if (!sessionKey || sessionKey.publicKey() !== wallet.address) throw Error('Reconnect your wallet.')
+  return sessionKey.sign(digest).toString('base64')
 }

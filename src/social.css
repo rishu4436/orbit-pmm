@@ -1,0 +1,844 @@
+.bar nav {
+  gap: clamp(14px, 2.1vw, 31px);
+}
+.footerbar .row {
+  flex-wrap: wrap;
+}
+.pulse,
+.pulse a,
+.socialTools,
+.socialTools > :is(button, a, span),
+.socialPerson,
+.watchBtn,
+.socialPanel h3,
+.backFeed,
+.groupLink,
+.shareTools,
+.mobileGroups,
+.mobileGroups a,
+.marketSocial,
+.challenge a,
+.callMeta a,
+.reposter,
+.socialSearch,
+.replyBox,
+.facePicker {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.pulse {
+  gap: 0;
+  border-block: 1px solid var(--line);
+  padding: 14px 0;
+  justify-content: space-between;
+  font-size: 13px;
+  color: var(--soft);
+}
+.pulse a {
+  gap: 9px;
+  white-space: nowrap;
+}
+.pulse a:hover,
+.backFeed:hover,
+.socialPerson:hover b,
+.groupLink:hover,
+.socialTools button:hover,
+.socialTools a:hover,
+.socialRow a:hover,
+.postStamp a:hover,
+.callQuestion:hover,
+.proofDetails a,
+.socialInbox button,
+.replyLine button,
+.socialReplies > button {
+  color: var(--violet);
+}
+.pulse .pulseLabel {
+  color: var(--violet);
+  font-weight: 620;
+}
+.pulse .orbitFace {
+  height: 24px;
+  width: 24px;
+}
+.pulse .orbitFace svg {
+  width: 16px;
+}
+.pulse a span:not(.orbitFace) {
+  max-width: 106px;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.pulse small,
+.socialPanel small,
+.feedPage small,
+.socialInbox small,
+.socialFoot {
+  color: var(--muted);
+  font-size: 12px;
+}
+.pulse + #markets {
+  border-top: 0;
+}
+.orbitFace {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 38px;
+  height: 38px;
+  background: radial-gradient(circle at 32% 20%, currentColor -140%, transparent 88%), #161620;
+  border: 1px solid color-mix(in srgb, currentColor 38%, transparent);
+  border-radius: 50%;
+}
+.feedPage {
+  padding: 38px 0 80px;
+  max-width: 1080px;
+}
+.socialTitle {
+  margin-bottom: 24px;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.socialTitle h1 {
+  font:
+    720 clamp(26px, 3.2vw, 38px)/1.2 Inter,
+    sans-serif;
+  letter-spacing: -0.048em;
+  overflow-wrap: anywhere;
+}
+.socialTitle > div {
+  min-width: 0;
+}
+.backFeed,
+.challenge a {
+  color: var(--violet);
+  font-size: 13px;
+  font-weight: 560;
+}
+.socialTitle .backFeed {
+  margin-bottom: 10px;
+}
+.feedLayout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 32%);
+  gap: 26px;
+  align-items: start;
+}
+.socialStack {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.socialPanel {
+  min-width: 0;
+  background: var(--panel);
+  padding: 22px;
+  border-radius: 18px;
+  border: 1px solid var(--line);
+}
+.socialPanel h3,
+.socialInbox h3 {
+  font:
+    700 17px/1.4 Manrope,
+    sans-serif;
+  letter-spacing: -0.025em;
+  margin: 0;
+}
+.socialPanel h3 svg {
+  color: var(--violet);
+}
+.socialPanel .primary,
+.socialPanel .ghost,
+.socialForm .primary,
+.shareTools :is(.primary, .ghost) {
+  font-size: 13px;
+  min-height: 38px;
+  padding: 8px 15px;
+  gap: 7px;
+}
+.socialPanel p,
+.profileSocial p,
+.socialInbox p,
+.socialFoot {
+  margin: 12px 0 18px;
+  color: #b5b6c5;
+  font-size: 14px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.socialFoot {
+  font-size: 12px;
+  color: var(--muted);
+  margin: 0 6px;
+}
+.socialPanel .line {
+  gap: 10px;
+}
+.composer {
+  padding: 15px 18px;
+}
+.writeInvite {
+  flex: 1;
+  justify-content: flex-start;
+  color: var(--muted);
+  text-align: left;
+  min-width: 0;
+  padding: 4px;
+  font-size: 15px;
+}
+.anon {
+  color: var(--muted);
+}
+.socialForm {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  margin: 20px 0 4px;
+}
+.socialForm .labSides {
+  margin: 0;
+}
+.socialForm label {
+  display: grid;
+  gap: 6px;
+  color: var(--soft);
+  font-size: 13px;
+  min-width: 0;
+}
+.socialForm :is(input, select, textarea),
+.replyBox input,
+.socialSearch {
+  width: 100%;
+  min-width: 0;
+  color: white;
+  background: #0c0c11;
+  border: 1px solid #303039;
+  border-radius: 10px;
+  padding: 12px;
+  font-size: 14px;
+  max-width: 100%;
+}
+.socialForm textarea {
+  min-height: 92px;
+  resize: vertical;
+}
+.socialForm select {
+  text-overflow: ellipsis;
+}
+.socialForm [role='alert'] {
+  color: var(--red);
+  margin: 0;
+}
+.socialForm small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.socialTools,
+.shareTools,
+.facePicker {
+  flex-wrap: wrap;
+  gap: 14px;
+  font-size: 13px;
+  color: var(--soft);
+}
+.socialTools button[aria-pressed='true'] {
+  color: var(--violet);
+}
+.socialTools :is(a, button, span) {
+  gap: 6px;
+}
+.socialTools button:disabled,
+.socialPanel button:disabled {
+  opacity: 0.65;
+}
+.feedFilter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0 2px;
+}
+.feedFilter .socialTools {
+  gap: 20px;
+  flex-wrap: nowrap;
+  font-weight: 560;
+  color: var(--muted);
+}
+.feedFilter .socialTools button {
+  position: relative;
+  min-height: 36px;
+}
+.feedFilter .socialTools [aria-pressed='true']:after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 2px;
+  background: var(--violet);
+  border-radius: 4px;
+}
+.socialSearch {
+  width: min(38%, 205px);
+  padding: 8px 12px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.socialSearch input {
+  color: white;
+  width: 100%;
+  min-width: 0;
+  border: none;
+  padding: 0;
+  outline: none;
+  background: none;
+}
+.socialSearch:focus-within {
+  border-color: var(--violet);
+}
+.socialSearch svg {
+  flex-shrink: 0;
+}
+.socialPerson {
+  min-width: 0;
+  gap: 11px;
+}
+.socialPerson > span:last-child {
+  min-width: 0;
+}
+.socialPerson b,
+.socialPerson small {
+  display: block;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+  max-width: 100%;
+}
+.socialPerson b {
+  font-weight: 610;
+  font-size: 14px;
+}
+.socialPerson small {
+  margin-top: 2px;
+}
+.watchBtn {
+  color: var(--violet);
+  font-size: 13px;
+  font-weight: 550;
+  flex-shrink: 0;
+  gap: 4px;
+}
+.watchBtn[aria-pressed='true'] {
+  color: var(--muted);
+}
+.postStamp,
+.reposter {
+  font-size: 12px;
+  color: var(--muted);
+  margin: 15px 0 10px;
+}
+.reposter {
+  margin: 0 0 15px;
+  overflow-wrap: anywhere;
+}
+.prediction p.reason {
+  color: #e4e3ed;
+  font-size: 16px;
+  white-space: pre-wrap;
+}
+.marketInset {
+  padding: 18px;
+  border-radius: 13px;
+  background: linear-gradient(117deg, #1e1d29, #17181e);
+  border: 1px solid #2d2d39;
+}
+.callQuestion {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  font:
+    650 18px/1.4 Inter,
+    sans-serif;
+  letter-spacing: -0.026em;
+  overflow-wrap: anywhere;
+}
+.callQuestion svg {
+  flex-shrink: 0;
+  color: var(--muted);
+  margin-top: 3px;
+}
+.callMeta {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 14px 0;
+  font-size: 13px;
+  align-items: center;
+}
+.callMeta b {
+  border-radius: 6px;
+  padding: 5px 9px;
+  background: color-mix(in srgb, currentColor 9%, transparent);
+  font-size: 13px;
+}
+.callMeta a {
+  color: #bba6ff;
+  gap: 4px;
+  font-size: 12px;
+}
+.callNumbers {
+  display: flex;
+  gap: 14px 28px;
+  flex-wrap: wrap;
+}
+.callNumbers span {
+  font-size: 12px;
+  color: var(--muted);
+}
+.callNumbers b {
+  display: block;
+  font-size: 14px;
+  color: #f1f0f7;
+  font-weight: 550;
+  margin-top: 2px;
+}
+.predictLinks {
+  display: flex;
+  gap: 10px;
+  margin-top: 17px;
+}
+.predictLinks a {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  font-weight: 580;
+  color: var(--green);
+  font-size: 14px;
+  background: #50daa217;
+  border-radius: 9px;
+  border: 1px solid transparent;
+}
+.predictLinks a + a {
+  color: var(--red);
+  background: #ff839713;
+}
+.predictLinks a:hover {
+  border-color: currentColor;
+}
+.proofDetails {
+  color: var(--muted);
+  font-size: 12px;
+  margin: 15px 0;
+}
+.proofDetails summary,
+.profileSocial summary {
+  cursor: pointer;
+}
+.proofDetails p {
+  font-size: 13px;
+  margin: 7px 0;
+}
+.socialTools.actions {
+  justify-content: space-between;
+  color: #adacbb;
+  margin-top: 14px;
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+}
+.actions button {
+  padding: 3px;
+  min-height: 28px;
+}
+.socialTools [aria-label='Like'][aria-pressed='true'] {
+  color: var(--red);
+}
+.socialTools [aria-label='Repost'][aria-pressed='true'] {
+  color: var(--green);
+}
+.prediction {
+  padding-bottom: 14px;
+}
+.socialReplies {
+  margin-top: 16px;
+  font-size: 13px;
+}
+.replyLine {
+  padding: 12px 0 12px 13px;
+  border-left: 1px solid #444050;
+  overflow-wrap: anywhere;
+}
+.replyLine p {
+  margin: 6px 0;
+  color: var(--soft);
+  white-space: pre-wrap;
+}
+.replyBox {
+  margin-top: 10px;
+}
+.replyBox button {
+  background: var(--violet);
+  color: var(--bg);
+  border-radius: 10px;
+  width: 42px;
+  height: 42px;
+  flex-shrink: 0;
+}
+.challenge {
+  background: radial-gradient(circle at 89% 0%, #8758dc25, transparent 70%), var(--panel);
+}
+.challenge .line {
+  flex-wrap: wrap;
+}
+.challenge .socialTools,
+.challenge h3:not(.line h3) {
+  margin-top: 20px;
+}
+.challengeMarket {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  border-top: 1px solid var(--line);
+  margin: 12px 0 0;
+  padding: 12px 0 0;
+}
+.challengeMarket svg {
+  flex-shrink: 0;
+}
+.socialRow {
+  margin: 16px 0;
+  min-width: 0;
+  gap: 12px;
+}
+.socialSide .orbitFace {
+  width: 32px;
+  height: 32px;
+}
+.socialSide .orbitFace svg {
+  width: 20px;
+}
+.socialSide .socialPerson b {
+  font-size: 13px;
+}
+.groupLink {
+  padding: 13px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 14px;
+  gap: 10px;
+}
+.groupLink:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+.groupLink i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+.groupLink small {
+  margin-left: auto;
+}
+.groupLink svg {
+  color: var(--muted);
+}
+.feedBlank {
+  text-align: center;
+  padding: 44px 18px;
+}
+.feedBlank h3 {
+  justify-content: center;
+  margin: 12px 0 18px;
+}
+.mobileGroups {
+  display: none;
+}
+.profileSocial {
+  margin: 10px 0 22px;
+  color: var(--soft);
+  font-size: 14px;
+}
+.profileSocial .socialTools {
+  margin: 12px 0;
+}
+.profileSocial .badges span {
+  padding: 6px 10px;
+  color: var(--violet);
+  border-radius: 8px;
+  background: #bb9eff13;
+  font-size: 12px;
+}
+.profileId h1 {
+  overflow-wrap: anywhere;
+}
+.facePicker {
+  gap: 8px;
+}
+.facePicker button {
+  border-radius: 50%;
+  padding: 3px;
+  border: 2px solid transparent;
+}
+.facePicker button[aria-pressed='true'] {
+  border-color: var(--violet);
+}
+.predictionPng {
+  width: 100%;
+  display: block;
+  border-radius: 12px;
+  margin: 18px 0;
+}
+.socialToast {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 32px;
+  z-index: 80;
+  background: #312940;
+  box-shadow: 0 12px 28px #0005;
+  padding: 15px;
+  border: 1px solid #756486;
+  border-radius: 14px;
+  max-width: 90%;
+  font-size: 14px;
+}
+.socialInbox {
+  margin-top: 14px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+}
+.socialInbox > a {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 11px 0;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.socialInbox > a.fresh {
+  color: #f3eeff;
+}
+.socialInbox a small {
+  flex-shrink: 0;
+}
+.marketSocial {
+  padding: 14px 18px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  font-size: 14px;
+  color: var(--violet);
+  background: var(--panel);
+}
+.marketSocial svg:last-child {
+  margin-left: auto;
+}
+.retrySocial {
+  margin-bottom: 16px;
+  color: var(--violet);
+  font-size: 14px;
+}
+@media (max-width: 1120px) {
+  .pulse a:nth-child(4) {
+    display: none;
+  }
+  .bar .testnet {
+    display: none;
+  }
+}
+@media (max-width: 960px) {
+  .feedFilter {
+    flex-wrap: wrap;
+  }
+  .socialSearch {
+    width: 100%;
+  }
+  .feedLayout {
+    gap: 16px;
+  }
+  .socialPanel {
+    padding: 16px;
+  }
+  .bar {
+    gap: 16px;
+  }
+  .bar nav {
+    gap: 15px;
+  }
+}
+@media (max-width: 810px) {
+  .bar nav {
+    gap: 0;
+    justify-content: space-between;
+  }
+  .feedPage {
+    max-width: 640px;
+    padding-top: 24px;
+  }
+  .feedLayout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .mobileGroups {
+    display: flex;
+    flex-wrap: wrap;
+    font-size: 12px;
+  }
+  .mobileGroups a {
+    border-radius: 18px;
+    padding: 6px 11px;
+    background: #201d2c;
+    color: var(--violet);
+  }
+  .feedFilter .socialTools {
+    justify-content: space-between;
+    width: 100%;
+    gap: 8px;
+  }
+  .pulse a:nth-child(3) {
+    display: none;
+  }
+  .pulse a {
+    gap: 5px;
+  }
+  .pulse {
+    font-size: 12px;
+  }
+  .feedPage .socialSide {
+    display: grid;
+  }
+  .socialTitle h1 {
+    font-size: 27px;
+  }
+  .socialTitle > .ghost {
+    min-height: 36px;
+    padding: 8px 10px;
+    font-size: 12px;
+  }
+  .composer .writeInvite {
+    font-size: 14px;
+  }
+  .socialPanel .callQuestion {
+    font-size: 16px;
+  }
+  .marketInset {
+    padding: 14px;
+  }
+  .predictLinks a {
+    font-size: 12px;
+    padding: 9px;
+    justify-content: center;
+    gap: 5px;
+  }
+  .callNumbers {
+    gap: 10px 16px;
+  }
+  .callNumbers b {
+    font-size: 13px;
+  }
+  .profileSocial .socialTools {
+    gap: 10px;
+  }
+  .socialPanel .socialPerson {
+    max-width: 70%;
+  }
+  .profileSocial .badges {
+    gap: 7px;
+  }
+}
+@media (max-width: 480px) {
+  .pulse a small,
+  .pulse .orbitFace,
+  .pulseLabel svg:last-child {
+    display: none;
+  }
+  .pulse a span:not(.orbitFace) {
+    max-width: 78px;
+  }
+  .bar nav a {
+    font-size: 12px;
+  }
+  .bar nav {
+    width: 100%;
+  }
+  .socialTools.actions {
+    gap: 7px;
+  }
+  .socialPanel {
+    padding: 13px;
+  }
+  .socialPanel .line {
+    gap: 7px;
+  }
+  .socialPanel .primary {
+    padding: 8px 10px;
+  }
+  .socialSide .socialRow .socialPerson {
+    max-width: 64%;
+  }
+  .callMeta {
+    gap: 6px;
+  }
+  .socialPanel .callNumbers span {
+    font-size: 11px;
+  }
+  .socialPanel .predictLinks a {
+    font-size: 12px;
+  }
+}
+@media (max-width: 360px) {
+  .bar nav a {
+    font-size: 11px;
+  }
+  .pulse a span:not(.orbitFace) {
+    max-width: 54px;
+  }
+  .pulse {
+    font-size: 11px;
+  }
+  .socialTitle h1 {
+    font-size: 24px;
+  }
+}
+.identityLink,
+.profileId,
+.profileId > div,
+.socialTitle > div,
+.pulse a:not(.pulseLabel) {
+  min-width: 0;
+}
+.identityLink > span:not(.orbitFace),
+.pulse a:not(.pulseLabel) {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.socialTitle h1,
+.socialInbox a span,
+.replyLine a {
+  overflow-wrap: anywhere;
+}
+.socialTitle > .ghost {
+  flex-shrink: 0;
+}
+.profileId > .orbitFace {
+  flex-shrink: 0;
+  width: 50px;
+  height: 50px;
+}
+
+@media (max-width: 480px) {
+  .socialPanel .predictLinks a {
+    flex-direction: column;
+    gap: 2px;
+  }
+  .socialPanel .predictLinks strong {
+    font-size: 14px;
+  }
+  .pulse a:not(.pulseLabel) {
+    justify-content: flex-end;
+  }
+}

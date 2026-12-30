@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useSocial } from './SocialContext'
+import { useMemo, useState } from 'react'
 import type { Wallet, Snapshot, Market, Activity, Position } from './model'
 import { ArrowRight, ArrowUpRight, Wallet as WalletIcon, Users } from 'lucide-react'
 import {
@@ -23,45 +24,15 @@ import './people.css'
 export const walletAddress = (address: string) =>
   typeof address === 'string' && /^G[A-Z2-7]{55}$/.test(address)
 export const traderLink = (address: string) => '#traders/' + address
-const storageKey = 'orbit:following'
-let sessionFallback: string[] | undefined
-function readFollowing(): string[] {
-  if (sessionFallback) return sessionFallback
-  try {
-    const values = JSON.parse(localStorage.getItem(storageKey) || '[]')
-    return Array.isArray(values) ? [...new Set<string>(values.filter(walletAddress))] : []
-  } catch {
-    return []
-  }
-}
 export function useFollowing() {
-  const [following, set] = useState(readFollowing)
-  useEffect(() => {
-    const onChange = (event: StorageEvent) => {
-      if (event.key === storageKey || event.key === null) set(readFollowing())
-    }
-    window.addEventListener('storage', onChange)
-    return () => window.removeEventListener('storage', onChange)
-  }, [])
-  function toggle(address: string) {
-    if (!walletAddress(address)) return
-    const next = following.includes(address)
-      ? following.filter((a) => a !== address)
-      : [...following, address]
-    set(next)
-    try {
-      localStorage.setItem(storageKey, JSON.stringify(next))
-      sessionFallback = undefined
-    } catch {
-      sessionFallback = next
-    }
-  }
+  const { following, toggle } = useSocial()
   return { following, toggle }
 }
 function Actor({ address }: { address: string }) {
+  const { name } = useSocial()
   return walletAddress(address) ? (
     <a className="activityActor" href={traderLink(address)}>
-      {short(address)}
+      {name(address)}
     </a>
   ) : (
     <a className="activityActor" href={explorer('contract', address)} target="_blank" rel="noreferrer">

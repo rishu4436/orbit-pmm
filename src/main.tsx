@@ -1,3 +1,5 @@
+import { SocialProvider } from './SocialContext'
+import { Feed, MyProfile, Pulse } from './Social'
 import { Simulator } from './Simulator'
 import { Walkthrough } from './Walkthrough'
 import { Buffer } from 'buffer'
@@ -45,15 +47,17 @@ import initial from '../chain/snapshot.json'
 import './design.css'
 import './app.css'
 import './orbit.css'
+import './social.css'
 
 Object.assign(globalThis, { Buffer })
 const api = () => import('./chain')
 type Modal = 'guide' | 'wallet' | 'create' | 'confirm' | 'success' | null
 const nav = [
   ['markets', 'Markets'],
-  ['portfolio', 'Portfolio'],
-  ['activity', 'Activity'],
+  ['feed', 'Feed'],
   ['traders', 'Leaderboard'],
+  ['portfolio', 'Portfolio'],
+  ['profile', 'Profile'],
 ]
 const walletList = [
   ['temporary', WalletIcon, 'Temporary wallet', 'Free test XLM · This tab only'],
@@ -149,7 +153,9 @@ function App() {
     creating = useRef(false)
   const [page, version, id, side] = path.slice(1).split('/')
   const selected = s.markets.find((m) => m.version === Number(version) && m.id === Number(id))
-  const current = ['activity', 'portfolio', 'market', 'traders', 'v4'].includes(page) ? page : 'markets'
+  const current = ['activity', 'portfolio', 'market', 'traders', 'v4', 'feed', 'profile'].includes(page)
+    ? page
+    : 'markets'
   const open = (target: Modal) => {
     show(target)
     error('')
@@ -295,7 +301,7 @@ function App() {
       (order?.type === 'create' || order?.type === 'interval') && modal === 'confirm' ? 'create' : null,
     )
   return (
-    <>
+    <SocialProvider {...{ s, w, login }}>
       <header>
         <div className="wrap bar">
           <Brand />
@@ -336,8 +342,17 @@ function App() {
         ) : current === 'markets' ? (
           <>
             <Hero s={s} guide={() => open('guide')} explore={explore} />
+            <Pulse />
             <Markets {...{ s, t, saved, toggle }} create={create} />
           </>
+        ) : current === 'feed' ? (
+          <Feed key={path} path={path} t={t} />
+        ) : current === 'profile' ? (
+          w ? (
+            <People {...{ s, t, w }} address={w.address} />
+          ) : (
+            <MyProfile />
+          )
         ) : current === 'traders' ? (
           <People {...{ s, t, w }} address={version} />
         ) : current === 'portfolio' ? (
@@ -368,6 +383,9 @@ function App() {
             <button className="plain" onClick={() => open('guide')}>
               How it works
             </button>
+            <a className="plain" href="#activity">
+              Activity
+            </a>
             <a className="plain" href="#v4">
               V4 simulator
             </a>
@@ -606,7 +624,7 @@ function App() {
           </button>
         </Dialog>
       )}
-    </>
+    </SocialProvider>
   )
 }
 createRoot(document.getElementById('root')!).render(<App />)

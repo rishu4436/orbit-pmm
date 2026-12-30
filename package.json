@@ -1,7 +1,7 @@
 {
   "name": "orbit-pmm",
   "private": true,
-  "version": "4.0.0",
+  "version": "5.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite --host 0.0.0.0 --port 3000",
@@ -24,7 +24,8 @@
     "stress:v4": "cargo test --locked --manifest-path contract-v4/Cargo.toml --target-dir contract/target economics_ -- --nocapture --test-threads=1",
     "deploy:v4": "node --use-env-proxy --import tsx chain/deploy-v3.ts --v4 --deploy",
     "verify:v4": "node --use-env-proxy --import tsx chain/deploy-v3.ts --v4 --verify",
-    "simulator:v4": "node scripts/simulator.mjs"
+    "simulator:v4": "node scripts/simulator.mjs",
+    "test:social": "node tests/social-ui.mjs"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^6.0.1",
@@ -33,10 +34,12 @@
     "@stellar/stellar-sdk": "^14.6.1",
     "buffer": "^6.0.3",
     "lucide-react": "^1.96.0",
+    "postgres": "^4.4.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.4",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",

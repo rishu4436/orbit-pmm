@@ -13,5 +13,5 @@
     "allowImportingTsExtensions": true,
     "noUnusedLocals": true
   },
-  "include": ["src", "tests/*.ts", "chain/*.ts", "rounds/*.ts", "vite.config.ts"]
+  "include": ["src", "api", "server", "tests/*.ts", "chain/*.ts", "rounds/*.ts", "vite.config.ts"]
 }

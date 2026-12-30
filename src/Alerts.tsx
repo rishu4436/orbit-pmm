@@ -1,3 +1,5 @@
+import { useSocial } from './SocialContext'
+import { SocialInbox } from './Social'
 import { useEffect, useState } from 'react'
 import { Bell, X } from 'lucide-react'
 import { Dialog } from './visual'
@@ -14,6 +16,7 @@ function read(): Alerts {
   return { rules: [], inbox: [] }
 }
 export function AlertCenter({ s, selected }: { s: Snapshot; selected?: Market }) {
+  const social = useSocial()
   const [data, set] = useState(read)
   const [open, show] = useState(false)
   const [id, pick] = useState('')
@@ -83,10 +86,11 @@ export function AlertCenter({ s, selected }: { s: Snapshot; selected?: Market })
     <>
       <button className="icon alertBell" aria-label="Market alerts" onClick={launch}>
         <Bell size={19} />
-        {unread > 0 && <i />}
+        {(unread > 0 || social.unread > 0) && <i />}
       </button>
       {open && (
         <Dialog title="Market alerts" close={close}>
+          <SocialInbox close={close} />
           <p>Alerts check live Testnet updates while Orbit is open on this device.</p>
           {!market && id && <p>This market has ended. Reopen alerts to choose another.</p>}
           {market && (

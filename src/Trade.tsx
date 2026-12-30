@@ -1,3 +1,4 @@
+import { MarketSocial } from './Social'
 import { Orders } from './Orders'
 import { ReviewPanel } from './Review'
 import { Bell } from 'lucide-react'
@@ -706,6 +707,7 @@ export function Trade(props: Props & { side?: string; toggle: (m: Market) => voi
         <DepthChart {...{ m, t, draft, activity }} owner={w?.address} />
         <div className="rail" ref={rail}>
           <Ticket {...props} p={p} preset={preset} onDraft={setDraft} />
+          <MarketSocial m={m} />
           <Orders {...props} deposited={p?.deposited} balance={s.balance} />
           {p && (
             <section className="panel">

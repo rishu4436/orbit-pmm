@@ -1,4 +1,4 @@
-# Orbit PMM v4
+# Orbit PMM v5
 
 **[Open the live dApp](https://orbitpmm.vercel.app/) · [Watch the v2 walkthrough](https://orbitpmm.vercel.app/demo.mp4) · [Trace the featured payout](https://orbitpmm.vercel.app/#market/2/2/receipt/GABMTH3IQK4XKMJCFXHCIKW7JOCB67LLW5RKZSPK63G72HL63RTOIGN6)**
 
@@ -7,6 +7,12 @@ Orbit is a Stellar Testnet prediction market. Choose Yes or No, see the minimum 
 [Inspect the v2 contract](https://stellar.expert/explorer/testnet/contract/CAFQYV344HMRXWXBTH43HSRWJH4ALHIQOP6HAQG5LOG3KS7TYNWFOXIY) · [Read the contract guide](contract/README.md) · [Testnet results](VALIDATION.md) · [Verify the transactions](chain/README.md)
 
 ![Orbit markets](docs/markets.webp)
+
+## V5 social features
+
+This source includes the v5 social app. The public demo above is v4. V5 adds a trader feed, wallet-signed predictions, public profiles, follows, discussions, shareable prediction cards, topic communities and a weekly forecasting challenge. A trade attachment links to Stellar proof. Opinion posts have their own timestamps. The social app uses the existing contracts.
+
+Run `npm ci` and `npm run dev` to [open the local feed](http://localhost:3000/#feed). Vite starts the social API with a local database. The [social guide](docs/social.md) covers scoring, public data, testing and hosting with PostgreSQL.
 
 ## V4 on Stellar Testnet
 
@@ -41,7 +47,7 @@ Orbit is a Stellar Testnet pilot with test XLM, demonstration wallets and real c
 - **Trading.** Quotes, minimum payouts, Take Back, reinvestment and switching remain available on compatible markets. V3 and v4 support partial and full vault sales subject to liquidity. An escrowed limit order specifies a minimum winning payout for a fixed stake. Anyone can submit a qualifying fill. The owner can cancel early and anyone can return an expired stake to its owner. The optional [order worker](rounds/README.md#v3-limit-orders) can sponsor fills and expired refunds. Hosted automation is paused.
 - **Resolution.** Reviewed questions store a source, rules, resolver, separate arbiter and challenge window. Any eligible account can object. An arbiter can rule on a dispute, or anyone can finalize an unchallenged proposal after the window. An invalid result or missed deadline enables refunds. The sample markets use separate role keys controlled by the same demo operator. Future events need manual review.
 - **Linked outcomes.** A group uses two to six separately funded binary markets. One decision selects a single Yes winner across the group or voids all legs. Odds from different pools can add up to more or less than 100%.
-- **Discovery.** Trending ranks 24-hour filled volume with double weight for the latest hour. Public profiles, rankings and realized returns use reconciled v2, v3 and v4 records. Accuracy excludes hedged and void positions. The browser saves follows, bookmarks and alert rules locally. Alerts check updated Yes odds and settlement status while the app is running. Optional notifications depend on browser permissions and background refresh. Public comments on v3 and v4 are Stellar contract events.
+- **Discovery.** Trending ranks 24-hour filled volume with double weight for the latest hour. Public profiles, rankings and realized returns use reconciled v2, v3 and v4 records. Accuracy excludes hedged and void positions. The browser saves guest follows, bookmarks and alert rules locally. V5 wallet follows are public. Alerts check updated Yes odds and settlement status while the app is running. Optional notifications depend on browser permissions and background refresh. Public comments on v3 and v4 are Stellar contract events.
 - **Automation.** The hosted round and treasury workers are paused. Manual trading, order fills, claims, escrow release and the recorded walkthrough remain available. BTC and XLM rounds support 5 minutes, 15 minutes, 1 hour and 1 day. When hosted jobs are off, a participant must submit price observations within each five-minute window. A missed window makes the remaining deposits refundable 30 minutes after close. [Worker commands](rounds/README.md)
 - **History.** The browser uses the public archive and Stellar RPC retention. A network reset can remove on-chain data. Missing trade history can prevent a receipt or ranking from reconciling. The launch snapshot includes seeded demonstration trades.
 
@@ -58,7 +64,7 @@ npm ci
 npm run dev
 ```
 
-Open [localhost on port 3000](http://localhost:3000). The app reads all three deployed contracts and uses native test XLM. The initial snapshot contains pilot transactions from demo wallets. It loads before the live ledger reads finish. The footer displays sync status. The numbers on market cards represent indicative pool odds. An executable quote depends on order size.
+Open [localhost on port 3000](http://localhost:3000). The app reads all four deployed contract versions and uses native test XLM. The initial snapshot contains pilot transactions from demo wallets. It loads before the live ledger reads finish. The footer displays sync status. The numbers on market cards represent indicative pool odds. An executable quote depends on order size.
 
 ## Try the app
 
@@ -113,7 +119,8 @@ flowchart LR
 ## Checks and packaging
 
 - `npm test` runs the frontend math, receipt replay, market lifecycle and scheduling tests.
-- `npm run build` type checks the frontend and scripts and generates a static production build in `dist/`. Use `npm run preview` to serve it.
+- `npm run build` type checks the frontend and scripts and generates a static production build in `dist/`. Use `npm run preview` to serve it with the local social API. Hosted social features need the server function and a server-only `DATABASE_URL`.
+- `npm run test:social` runs the two-wallet browser scenario after a build.
 - `npm run test:ui` runs the browser suite against a running instance on port 3000. Set `ORBIT_URL` and `CHROME_PATH` to use a different URL or Chromium binary. Playwright's bundled Chromium works after `npx playwright install chromium`.
 - `npm run verify` compares the deployed modules with the recorded digest and checks Testnet transaction receipts, settlement, refunds and oracle observations while RPC records are retained. Use `npm run verify:v3` for the v3 module, markets and test wallet transactions only. Both checks are read-only.
 - `npm run snapshot` updates the public market and receipt archive. [Rebuild and test the Rust module](contract/README.md) and [reseed an independent pilot](chain/README.md) after a network reset.

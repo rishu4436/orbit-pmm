@@ -1,3 +1,5 @@
+import { useSocial } from './SocialContext'
+import { ProfileSocial, Face } from './Social'
 import { useMemo, useState } from 'react'
 import { ArrowLeft, ArrowRight, ArrowUpRight, Check, Plus, Search, Users } from 'lucide-react'
 import type { Snapshot, Wallet } from './model'
@@ -24,6 +26,8 @@ const metrics = ['Volume', 'Realized P&L', 'Accuracy'] as const
 
 // Pixel marks are derived directly from the address, with no remote avatar service.
 function WalletMark({ address }: { address: string }) {
+  const { n } = useSocial()
+  if (n.profiles.has(address)) return <Face address={address} />
   const colors = ['#75e0bc', '#e6b89b', '#b1b8eb', '#9fd8df', '#bdd698']
   const tone = colors[address.charCodeAt(8) % colors.length]
   return (
@@ -54,6 +58,7 @@ function FollowButton({ address, follow, w }: Identity) {
   return (
     <button
       className="followBtn"
+      aria-label={(active ? 'Unfollow ' : 'Follow ') + short(address)}
       aria-pressed={active}
       title={active ? 'Unfollow ' + short(address) : 'Follow ' + short(address)}
       onClick={() => follow.toggle(address)}
@@ -65,10 +70,11 @@ function FollowButton({ address, follow, w }: Identity) {
 }
 
 function IdentityLink({ address }: { address: string }) {
+  const { name } = useSocial()
   return (
     <a className="identityLink" href={traderLink(address)}>
       <WalletMark address={address} />
-      <span>{short(address)}</span>
+      <span>{name(address)}</span>
     </a>
   )
 }
@@ -139,6 +145,7 @@ function Profile({ s, t, address, w, follow }: Props & Identity) {
   const record = creatorRecord(s, address, t)
   const stats = performance(history, address, t, period)
   const events = s.activity.filter((a) => a.address === address)
+  const { name } = useSocial()
   const own = w?.address === address
   return (
     <div className="wrap subpage people">
@@ -156,12 +163,13 @@ function Profile({ s, t, address, w, follow }: Props & Identity) {
         <div className="profileId">
           <WalletMark address={address} />
           <div>
-            <h1>{short(address)}</h1>
+            <h1>{name(address)}</h1>
             <LinkOut href={explorer('account', address)}>View wallet</LinkOut>
           </div>
         </div>
         <FollowButton {...{ address, w, follow }} />
       </div>
+      <ProfileSocial address={address} t={t} />
       <section className="panel peopleSummary">
         <div className="line">
           <h3>{own ? 'Your performance' : 'Trading performance'}</h3>
@@ -276,10 +284,18 @@ function Board({ s, t, w, follow }: Props & { follow: Follow }) {
   const [limit, show] = useState(15)
   const history = useMemo(() => analyze(s), [s])
   const rows = leaders(history, t, period, metric)
+  const { name, n } = useSocial()
   const query = search.trim().toUpperCase()
   const list = rows
     .map((row, index) => ({ row, index }))
-    .filter(({ row }) => row.address.includes(query))
+    .filter(({ row }) => row.address.includes(query) || name(row.address).toUpperCase().includes(query))
+  const unranked = query
+    ? [...n.profiles.keys()].filter(
+        (address) =>
+          (name(address).toUpperCase().includes(query) || address.includes(query)) &&
+          !list.some(({ row }) => row.address === address),
+      )
+    : []
   const watched = new Set(follow.following)
   const events = s.activity.filter((a) => watched.has(a.address))
   return (
@@ -309,14 +325,16 @@ function Board({ s, t, w, follow }: Props & { follow: Follow }) {
             onSubmit={(e) => {
               e.preventDefault()
               if (walletAddress(query)) location.hash = traderLink(query)
+              else if (list.length + unranked.length === 1)
+                location.hash = traderLink(list[0]?.row.address ?? unranked[0])
             }}
           >
             <Search size={16} />
             <input
               type="search"
               value={search}
-              aria-label="Find a wallet"
-              placeholder="Find a wallet"
+              aria-label="Find wallet or handle"
+              placeholder="Find wallet or handle"
               onChange={(e) => setSearch(e.target.value)}
             />
             {walletAddress(query) && (
@@ -378,7 +396,14 @@ function Board({ s, t, w, follow }: Props & { follow: Follow }) {
               </div>
             )
           })}
-          {!list.length && (
+          {unranked.slice(0, limit).map((address) => (
+            <div className="line socialRow" key={address}>
+              <IdentityLink address={address} />
+              <small>Unranked</small>
+              <FollowButton {...{ address, w, follow }} />
+            </div>
+          ))}
+          {!list.length && !unranked.length && (
             <div className="noevents">
               {walletAddress(query) ? (
                 <a href={traderLink(query)} className="green">
@@ -403,7 +428,7 @@ function Board({ s, t, w, follow }: Props & { follow: Follow }) {
           <section className="panel followingList">
             <div className="line">
               <h3>Following</h3>
-              <small>Saved on this device</small>
+              <small>{w ? 'Public wallet follows' : 'Saved on this device'}</small>
             </div>
             {follow.following.map((address) => (
               <div className="line" key={address}>
@@ -421,7 +446,7 @@ function Board({ s, t, w, follow }: Props & { follow: Follow }) {
         <section className="panel peopleBlank">
           <Users size={28} />
           <h3>Follow a trader</h3>
-          <p>Keep track of wallet activity on this device.</p>
+          <p>See calls and activity from people you follow.</p>
           <button className="ghost" onClick={() => select('Leaderboard')}>
             Find traders <ArrowRight size={16} />
           </button>
