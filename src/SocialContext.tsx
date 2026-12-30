@@ -1,3 +1,4 @@
+import { socialRequest, origin } from './mobile'
 import {
   createContext,
   useCallback,
@@ -19,6 +20,8 @@ import {
 } from './social'
 import { short } from './util'
 type State = {
+  cursor: number
+  loaded: boolean
   n: Network
   w: Wallet | null
   login: () => void
@@ -60,6 +63,7 @@ export function SocialProvider({
   login: () => void
   children: ReactNode
 }) {
+  const [loaded, setLoaded] = useState(false)
   const [events, set] = useState<SocialEvent[]>([]),
     cursor = useRef(0),
     [offline, fail] = useState(false)
@@ -76,7 +80,7 @@ export function SocialProvider({
     try {
       for (;;) {
         const start = cursor.current
-        const r = await fetch('/api/social?after=' + start, {
+        const r = await socialRequest('/api/social?after=' + start, {
           cache: 'no-store',
           signal: AbortSignal.timeout(16000),
         })
@@ -90,6 +94,7 @@ export function SocialProvider({
         }
         if (!data.more) break
       }
+      setLoaded(true)
       fail(false)
     } catch {
       fail(true)
@@ -133,8 +138,8 @@ export function SocialProvider({
         nonce: crypto.randomUUID().replaceAll('-', ''),
         action,
       }
-      const signature = await (await import('./wallet')).signSocial(w, message(location.origin, body))
-      const response = await fetch('/api/social', {
+      const signature = await (await import('./wallet')).signSocial(w, message(origin, body))
+      const response = await socialRequest('/api/social', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ ...body, signature }),
@@ -191,6 +196,8 @@ export function SocialProvider({
   return (
     <Context.Provider
       value={{
+        cursor: cursor.current,
+        loaded,
         n,
         w,
         login,

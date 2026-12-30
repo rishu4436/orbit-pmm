@@ -1,3 +1,4 @@
+import { linkBase, device, native, origin } from './mobile'
 import { useEffect, useRef, useState } from 'react'
 import { Download, Share2 } from 'lucide-react'
 import { CopyButton, Dialog } from './visual'
@@ -10,7 +11,7 @@ export function ShareCard({ story, close }: { story: Story; close: () => void })
   const { n, name } = useSocial(),
     m = n.markets.get(story.market)!
   const ref = useRef<HTMLCanvasElement>(null)
-  const url = location.origin + location.pathname + '#feed/post/' + story.id
+  const url = linkBase + '#feed/post/' + story.id
   const [img, set] = useState<File>()
   const who = name(story.author),
     text = title(m),
@@ -80,12 +81,18 @@ export function ShareCard({ story, close }: { story: Story; close: () => void })
       25,
       '#bcbaca',
     )
-    line(location.host, 850, 693, 25, '#c8abff', 299)
+    line(new URL(origin).host, 850, 693, 25, '#c8abff', 299)
     c.toBlob((b) => {
       if (b) set(new File([b], 'orbit-prediction.png', { type: 'image/png' }))
     })
   }, [story, who, text, result, m, entry, side])
   function download() {
+    if (native && ref.current) {
+      void device
+        .shareCard({ png: ref.current.toDataURL('image/png').split(',')[1], text: summary + ' ' + url })
+        .catch(() => window.alert('Could not share this image.'))
+      return
+    }
     if (!img) return
     const a = document.createElement('a')
     a.href = URL.createObjectURL(img)
@@ -98,10 +105,18 @@ export function ShareCard({ story, close }: { story: Story; close: () => void })
       <canvas className="predictionPng" width={1200} height={740} ref={ref} aria-label={summary} />
       <div className="shareTools">
         <button className="primary" disabled={!img} onClick={download}>
-          <Download size={16} /> Save card
+          {native ? (
+            <>
+              <Share2 size={16} /> Share card
+            </>
+          ) : (
+            <>
+              <Download size={16} /> Save card
+            </>
+          )}
         </button>
         <CopyButton text={url} />
-        {img && navigator.canShare?.({ files: [img] }) && (
+        {!native && img && navigator.canShare?.({ files: [img] }) && (
           <button
             className="ghost"
             onClick={() => navigator.share({ files: [img], text: summary + ' ' + url }).catch(() => {})}

@@ -24,7 +24,7 @@ export type Limit = {
 }
 // Frontend adapter. All values decimal XLM, all times Unix seconds. Full precision for signing stays in the adapter.
 export type Asset = 'BTC' | 'ETH' | 'XLM' | 'SOL' | 'OTHER'
-export type WalletMode = 'temporary' | 'freighter' | 'passkey'
+export type WalletMode = 'temporary' | 'freighter' | 'passkey' | 'device'
 export type Wallet = { address: string; mode: WalletMode }
 export type Market = {
   id: number

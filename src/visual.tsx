@@ -1,5 +1,6 @@
+import { native, shareLink, linkBase } from './mobile'
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
-import { ArrowUpRight, Bitcoin, Check, Copy, Globe2, LoaderCircle, X } from 'lucide-react'
+import { Share2, ArrowUpRight, Bitcoin, Check, Copy, Globe2, LoaderCircle, X } from 'lucide-react'
 import type { Asset } from './model'
 import { fmt, price } from './util'
 export function Stellar({ size = 20 }: { size?: number }) {
@@ -204,6 +205,13 @@ export function Dialog({
 }
 export function CopyButton({ text, label = 'Copy link' }: { text: string; label?: string }) {
   const [done, set] = useState(false)
+  if (native && text.startsWith(linkBase))
+    return (
+      <button className="ghost" onClick={() => shareLink(text)}>
+        <Share2 size={16} />
+        {label.replace(/^Copy/, 'Share')}
+      </button>
+    )
   return (
     <button
       className="ghost"

@@ -1,5 +1,14 @@
+import { native } from './mobile'
 import { useMemo, useState } from 'react'
-import { ArrowRight, ArrowUpRight, Play, Repeat2, ExternalLink, ShieldCheck } from 'lucide-react'
+import {
+  ArrowRight,
+  ArrowUpRight,
+  Download,
+  Play,
+  Repeat2,
+  ExternalLink,
+  ShieldCheck,
+} from 'lucide-react'
 import type { Snapshot } from './model'
 import { featured } from './discovery'
 import { Dialog, LinkOut, Stellar } from './visual'
@@ -209,8 +218,22 @@ export function Hero({ s, guide, explore }: { s: Snapshot; guide: () => void; ex
             How it works
           </button>
         </div>
+        {!native && (
+          <a className="androidDownload" href="/Orbit-PMM-v5.apk" download>
+            <Download size={16} aria-hidden="true" />
+            Download for Android
+            <span>APK · 5.1.0 · 7 MB</span>
+          </a>
+        )}
       </div>
-      <Replay s={s} />
+      {native ? (
+        <details className="mobileReplay">
+          <summary>Compare payouts</summary>
+          <Replay s={s} />
+        </details>
+      ) : (
+        <Replay s={s} />
+      )}
     </section>
   )
 }

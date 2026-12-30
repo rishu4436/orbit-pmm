@@ -1,3 +1,4 @@
+import { linkBase } from './mobile'
 import { useMemo } from 'react'
 import { ExternalLink, ShieldCheck } from 'lucide-react'
 import type { Activity, Market } from './model'
@@ -19,7 +20,7 @@ export function PayoutReceipt({
   owner: string
 }) {
   const proof = useMemo(() => replay(m, activity, owner), [m, activity, owner])
-  const link = location.origin + location.pathname + receiptLink(m, owner)
+  const link = linkBase + receiptLink(m, owner)
   const ordered = activity.filter((e) => e.address === owner)
   const amount = (type: string[]) =>
     ordered.reduce((total, e) => total + (type.includes(e.action) ? e.amount : 0), 0)

@@ -26,9 +26,17 @@
     "verify:v4": "node --use-env-proxy --import tsx chain/deploy-v3.ts --v4 --verify",
     "simulator:v4": "node scripts/simulator.mjs",
     "test:social": "node tests/social-ui.mjs",
-    "build:api": "esbuild server/handler.ts --bundle --platform=node --format=esm --packages=external --outfile=server/production.mjs"
+    "build:api": "esbuild server/handler.ts --bundle --platform=node --format=esm --packages=external --outfile=server/production.mjs",
+    "build:android": "bash scripts/mobile-build.sh",
+    "test:mobile": "node tests/mobile-ui.mjs"
   },
   "dependencies": {
+    "@capacitor/android": "^8.7.2",
+    "@capacitor/app": "^8.1.3",
+    "@capacitor/core": "^8.7.2",
+    "@capacitor/local-notifications": "^8.3.2",
+    "@capacitor/share": "^8.0.4",
+    "@capacitor/splash-screen": "^8.0.3",
     "@fontsource-variable/inter": "^6.0.1",
     "@fontsource-variable/manrope": "^6.0.0",
     "@stellar/freighter-api": "^6.0.2",
@@ -40,6 +48,7 @@
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@capacitor/cli": "^8.7.2",
     "@electric-sql/pglite": "^0.6.4",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",

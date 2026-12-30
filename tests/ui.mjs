@@ -30,6 +30,15 @@ try {
     await p.setViewportSize({ width, height: 900 })
     assert.deepEqual(await layout(), [], `overflow at ${width}`)
   }
+  const apk = p.locator('.hero a[download]')
+  assert.equal(await apk.getAttribute('href'), '/Orbit-PMM-v5.apk')
+  assert.equal(
+    await p.locator('footer a[download]').getAttribute('href'),
+    await apk.getAttribute('href'),
+  )
+  const [download] = await Promise.all([p.waitForEvent('download'), apk.click()])
+  assert.equal(await download.failure(), null)
+  assert.equal(download.suggestedFilename(), 'Orbit-PMM-v5.apk')
   await btn('20 XLM No').click()
   assert.match(await p.locator('.replayHead').innerText(), /37.5497/)
   await btn('+40 XLM Yes').click()

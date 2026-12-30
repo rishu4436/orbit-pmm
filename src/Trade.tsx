@@ -1,3 +1,4 @@
+import { linkBase } from './mobile'
 import { MarketSocial } from './Social'
 import { Orders } from './Orders'
 import { ReviewPanel } from './Review'
@@ -812,7 +813,7 @@ export function Trade(props: Props & { side?: string; toggle: (m: Market) => voi
               <CopyButton
                 key={a}
                 label={'Copy ' + a.toUpperCase() + ' challenge'}
-                text={location.origin + location.pathname + route(m) + '/' + a}
+                text={linkBase + route(m) + '/' + a}
               />
             ))}
           </div>

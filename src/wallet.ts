@@ -1,4 +1,5 @@
-import { hash, Keypair, TransactionBuilder, type Transaction } from '@stellar/stellar-sdk'
+import { device, native, origin } from './mobile'
+import { hash, StrKey, Keypair, TransactionBuilder, type Transaction } from '@stellar/stellar-sdk'
 import { Buffer } from 'buffer'
 import type { Wallet, WalletMode } from './model'
 import { network, server, wait } from './ledger'
@@ -71,7 +72,12 @@ async function fundTestnet(address: string) {
 export async function connect(mode: WalletMode): Promise<Wallet> {
   let address: string
   let key: Keypair | undefined
-  if (mode === 'freighter') {
+  if (mode === 'device') {
+    if (!native) throw Error('Open Orbit on Android.')
+    const result = await device.wallet({ operation: 'unlock' })
+    address = StrKey.encodeEd25519PublicKey(Buffer.from(result.publicKey, 'base64'))
+    if (!(await server.getAccount(address).catch(() => null))) await fundTestnet(address)
+  } else if (mode === 'freighter') {
     const api = await import('@stellar/freighter-api')
     if (!(await api.isConnected()).isConnected) throw Error('Freighter extension not detected.')
     const access = await api.requestAccess()
@@ -108,9 +114,24 @@ export function disconnect() {
   sessionKey = undefined
   sessionStorage.removeItem(session)
 }
+async function signDevice(wallet: Wallet, digest: Buffer, operation: 'transaction' | 'social') {
+  const pair = Keypair.fromPublicKey(wallet.address)
+  const answer = await device.wallet({
+    operation,
+    expected: pair.rawPublicKey().toString('base64'),
+    digest: digest.toString('base64'),
+  })
+  if (!answer.signature || !pair.verify(digest, Buffer.from(answer.signature, 'base64')))
+    throw Error('The device wallet did not match.')
+  return answer.signature
+}
 export async function sign(tx: Transaction, wallet: Wallet) {
   if (tx.source !== wallet.address || tx.networkPassphrase !== network)
     throw Error('Wallet or network changed.')
+  if (wallet.mode === 'device') {
+    tx.addSignature(wallet.address, await signDevice(wallet, tx.hash(), 'transaction'))
+    return tx
+  }
   if (wallet.mode === 'freighter') {
     const api = await import('@stellar/freighter-api')
     const { signedTxXdr, error, signerAddress } = await api.signTransaction(tx.toXDR(), {
@@ -131,9 +152,10 @@ export async function sign(tx: Transaction, wallet: Wallet) {
 }
 
 export async function signSocial(wallet: Wallet, message: string) {
-  if (!message.startsWith('Orbit PMM social · Stellar Testnet\n' + location.origin + '\n'))
+  if (!message.startsWith('Orbit PMM social · Stellar Testnet\n' + origin + '\n'))
     throw Error('Invalid Orbit action.')
   const digest = hash(Buffer.from('Stellar Signed Message:\n' + message))
+  if (wallet.mode === 'device') return signDevice(wallet, digest, 'social')
   if (wallet.mode === 'freighter') {
     const api = await import('@stellar/freighter-api')
     const result = await api.signMessage(message, {

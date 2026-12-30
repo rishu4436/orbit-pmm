@@ -1,6 +1,6 @@
-# Orbit PMM Android
+# Android 5.0.1 launcher archive
 
-[Download the signed APK](https://orbitpmm.vercel.app/Orbit-PMM-v5.apk) · [SHA-256 checksum](https://orbitpmm.vercel.app/Orbit-PMM-v5.apk.sha256)
+The current bundled Android project and installation instructions are in [mobile](../mobile/README.md). This directory documents the previous browser launcher.
 
 On Android 8 or newer, download the file and tap it to install. Android may ask to allow this browser to install apps. Launch Orbit PMM and select **Connect wallet**. Choose a temporary wallet for test XLM or a passkey on a supported device. Temporary wallets belong to the browser tab. Closing the tab can lose access to that wallet. Freighter requires a compatible browser extension.
 

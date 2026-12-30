@@ -10,7 +10,7 @@ Orbit is a Stellar Testnet prediction market. Choose Yes or No, see the minimum 
 
 ## V5 social features
 
-[Open the v5 feed](https://orbitpmm.vercel.app/#feed) · [Download the signed Android APK](https://orbitpmm.vercel.app/Orbit-PMM-v5.apk) · [Android install and build instructions](android/README.md)
+[Open the v5 feed](https://orbitpmm.vercel.app/#feed) · [Download Android 5.1.0 (signed APK, 7 MB)](https://orbitpmm.vercel.app/Orbit-PMM-v5.apk) · [SHA-256](https://orbitpmm.vercel.app/Orbit-PMM-v5.apk.sha256) · [Android install and build instructions](mobile/README.md)
 
 V5 adds a trader feed, wallet-signed predictions, public profiles, follows, discussions, shareable prediction cards, topic communities and a weekly forecasting challenge. A trade attachment links to Stellar proof. Opinion posts have their own timestamps. The social app uses the existing contracts.
 

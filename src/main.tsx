@@ -1,3 +1,11 @@
+import { startMobile, native, device, readArchive, cacheHistory } from './mobile'
+import {
+  ChartNoAxesCombined,
+  MessagesSquare,
+  Trophy,
+  BriefcaseBusiness,
+  CircleUserRound,
+} from 'lucide-react'
 import { SocialProvider } from './SocialContext'
 import { Feed, MyProfile, Pulse } from './Social'
 import { Simulator } from './Simulator'
@@ -48,6 +56,8 @@ import './design.css'
 import './app.css'
 import './orbit.css'
 import './social.css'
+import './mobile.css'
+startMobile()
 
 Object.assign(globalThis, { Buffer })
 const api = () => import('./chain')
@@ -59,11 +69,17 @@ const nav = [
   ['portfolio', 'Portfolio'],
   ['profile', 'Profile'],
 ]
-const walletList = [
-  ['temporary', WalletIcon, 'Temporary wallet', 'Free test XLM · This tab only'],
-  ['freighter', Plug, 'Freighter', 'Connect the browser extension'],
-  ['passkey', Fingerprint, 'Passkey', 'Use a supported device or security key'],
-] as const
+const icons = [ChartNoAxesCombined, MessagesSquare, Trophy, BriefcaseBusiness, CircleUserRound]
+const walletList = native
+  ? ([
+      ['device', Fingerprint, 'Device wallet', 'Create or unlock with biometrics'],
+      ['temporary', WalletIcon, 'Temporary wallet', 'Free test XLM · This session only'],
+    ] as const)
+  : ([
+      ['temporary', WalletIcon, 'Temporary wallet', 'Free test XLM · This tab only'],
+      ['freighter', Plug, 'Freighter', 'Connect the browser extension'],
+      ['passkey', Fingerprint, 'Passkey', 'Use a supported device or security key'],
+    ] as const)
 function Guide({ close }: { close: () => void }) {
   return (
     <>
@@ -138,7 +154,7 @@ function getSaved(): string[] {
 function App() {
   const [path, go] = useState(location.hash),
     [modal, show] = useState<Modal>(null),
-    [s, setS] = useState<Snapshot>(initial as Snapshot)
+    [s, setS] = useState<Snapshot>(() => readArchive(initial as Snapshot))
   const [w, wallet] = useState<Wallet | null>(null),
     [t, tick] = useState(now),
     [saved, pin] = useState(getSaved)
@@ -171,12 +187,26 @@ function App() {
   }
   const update = useCallback(async (who?: Wallet | null) => {
     const n = ++seq.current
+    if (native && !navigator.onLine) {
+      failure('Offline · Saved market history')
+      refreshing(false)
+      return
+    }
     refreshing(true)
     try {
       const data = await (await api()).snapshot(who?.address)
       if (n === seq.current) {
-        if (data.source === 'live') setS(data)
-        failure(data.source === 'snapshot' ? 'Saved market data · Live sync unavailable' : '')
+        if (data.source === 'live') {
+          setS(data)
+          cacheHistory(data)
+        }
+        failure(
+          data.source === 'snapshot'
+            ? native
+              ? 'Offline · Saved market history'
+              : 'Saved market data · Live sync unavailable'
+            : '',
+        )
       }
     } catch {
       if (n === seq.current) failure('Live sync unavailable · Showing the last market update')
@@ -185,6 +215,15 @@ function App() {
     }
   }, [])
   useEffect(() => {
+    if (native) void device.ready()
+    const lost = () => {
+      if (native) {
+        seq.current++
+        failure('Offline · Saved market history')
+        refreshing(false)
+      }
+    }
+    window.addEventListener('offline', lost)
     let active = true
     api().then((lib) => {
       if (active) {
@@ -193,6 +232,7 @@ function App() {
       }
     })
     return () => {
+      window.removeEventListener('offline', lost)
       active = false
     }
   }, [])
@@ -280,6 +320,10 @@ function App() {
   }
   async function confirm() {
     if (!order || !w || waiting.current) return
+    if (native && !navigator.onLine) {
+      error('Reconnect to submit your transaction.')
+      return
+    }
     waiting.current = true
     work('sign')
     error('')
@@ -306,15 +350,21 @@ function App() {
         <div className="wrap bar">
           <Brand />
           <nav>
-            {nav.map(([p, label]) => (
-              <a
-                key={p}
-                href={'#' + p}
-                className={p === current || (current === 'market' && p === 'markets') ? 'selected' : ''}
-              >
-                {label}
-              </a>
-            ))}
+            {nav.map(([p, label], i) => {
+              const Icon = icons[i]
+              return (
+                <a
+                  key={p}
+                  href={'#' + p}
+                  className={
+                    p === current || (current === 'market' && p === 'markets') ? 'selected' : ''
+                  }
+                >
+                  {native && <Icon size={21} />}
+                  {native && p === 'traders' ? 'Ranks' : label}
+                </a>
+              )
+            })}
           </nav>
           <div className="row rightNav">
             <AlertCenter s={s} selected={selected} />
@@ -383,9 +433,11 @@ function App() {
             <button className="plain" onClick={() => open('guide')}>
               How it works
             </button>
-            <a className="plain" href="/Orbit-PMM-v5.apk" download>
-              Android APK
-            </a>
+            {!native && (
+              <a className="plain" href="/Orbit-PMM-v5.apk" download>
+                Android APK 5.1.0
+              </a>
+            )}
             <a className="plain" href="#activity">
               Activity
             </a>
@@ -436,6 +488,12 @@ function App() {
           ) : (
             <>
               <p className="network">Stellar Testnet</p>
+              {native && (
+                <p className="deviceInfo">
+                  This Testnet wallet stays on this device. Uninstalling Orbit, clearing its data or
+                  changing enrolled biometrics can remove access.
+                </p>
+              )}
               {walletList.map(([mode, Icon, title, subtitle]) => (
                 <button
                   className="walletOption"

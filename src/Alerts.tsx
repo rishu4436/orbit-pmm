@@ -1,3 +1,4 @@
+import { native, mobilePermission, scheduleWatch, showDeviceNote } from './mobile'
 import { useSocial } from './SocialContext'
 import { SocialInbox } from './Social'
 import { useEffect, useState } from 'react'
@@ -23,8 +24,24 @@ export function AlertCenter({ s, selected }: { s: Snapshot; selected?: Market })
   const [kind, choose] = useState<Rule['kind']>('result')
   const [limit, threshold] = useState(60)
   const [permission, ask] = useState(() =>
-    typeof Notification === 'undefined' ? null : Notification.permission,
+    native || typeof Notification === 'undefined' ? null : Notification.permission,
   )
+  const [enabled, enable] = useState(() => native && localStorage.getItem('orbit:notify') === 'yes')
+  const [deviceError, report] = useState('')
+  const savedIds = native ? localStorage.getItem('orbit:saved') : null
+  const owner = social.w?.address || ''
+  useEffect(() => {
+    if (!native) return
+    const targets = [...social.n.stories.values()].filter((x) => x.author === owner).map((x) => x.id)
+    void scheduleWatch(
+      enabled,
+      s,
+      social.loaded ? owner || 'guest' : '',
+      social.following,
+      targets,
+      social.cursor,
+    ).catch(() => report('Could not schedule background checks.'))
+  }, [enabled, s, savedIds, social.loaded, owner, social.n, social.cursor, social.following.join(',')])
   const synced = s.source === 'live'
   const list = s.markets.filter((m) => !['Refund', 'Resolved'].includes(phase(m, now())))
   const market = id ? list.find((m) => key(m) === id) : list[0]
@@ -35,7 +52,14 @@ export function AlertCenter({ s, selected }: { s: Snapshot; selected?: Market })
       next = checkAlerts(saved, s.markets, now())
     if (next !== saved) {
       save(next)
+      if (enabled)
+        for (const note of next.inbox.filter((n) => !saved.inbox.some((p) => p.id === n.id))) {
+          void showDeviceNote(note).catch(() =>
+            report('Check notification permissions in Android settings.'),
+          )
+        }
       if (
+        !native &&
         typeof Notification !== 'undefined' &&
         Notification.permission === 'granted' &&
         localStorage.getItem('orbit:notify') === 'yes'
@@ -91,7 +115,34 @@ export function AlertCenter({ s, selected }: { s: Snapshot; selected?: Market })
       {open && (
         <Dialog title="Market alerts" close={close}>
           <SocialInbox close={close} />
-          <p>Alerts check live Testnet updates while Orbit is open on this device.</p>
+          {native ? (
+            <>
+              <label className="row alertOpt">
+                <input
+                  type="checkbox"
+                  checked={enabled}
+                  onChange={async (e) => {
+                    const value = e.currentTarget.checked
+                    report('')
+                    if (value && !(await mobilePermission().catch(() => false))) {
+                      report('Allow notifications in Android settings.')
+                      return
+                    }
+                    localStorage.setItem('orbit:notify', value ? 'yes' : 'no')
+                    enable(value)
+                  }}
+                />{' '}
+                Device notifications
+              </label>
+              <p>
+                Android checks for trader activity and saved markets closing within an hour. Odds and
+                settlement alerts update while Orbit is open.
+              </p>
+              {deviceError && <p role="alert">{deviceError}</p>}
+            </>
+          ) : (
+            <p>Alerts check live Testnet updates while Orbit is open on this device.</p>
+          )}
           {!market && id && <p>This market has ended. Reopen alerts to choose another.</p>}
           {market && (
             <form

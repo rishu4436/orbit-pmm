@@ -1,3 +1,4 @@
+import { linkBase } from './mobile'
 import { useSocial } from './SocialContext'
 import { ProfileSocial, Face } from './Social'
 import { useMemo, useState } from 'react'
@@ -154,10 +155,7 @@ function Profile({ s, t, address, w, follow }: Props & Identity) {
           <ArrowLeft size={16} />
           Traders
         </a>
-        <CopyButton
-          text={location.origin + location.pathname + traderLink(address)}
-          label="Share profile"
-        />
+        <CopyButton text={linkBase + traderLink(address)} label="Share profile" />
       </div>
       <div className="line peopleHeading">
         <div className="profileId">
