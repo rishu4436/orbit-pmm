@@ -7,6 +7,6 @@
         <item name="android:colorAccent">#b899ff</item>
     </style>
     <string name="asset_statements" translatable="false"><![CDATA[
-        [{"relation":["delegate_permission/common.handle_all_urls"],"target":{"namespace":"web","site":"https://orbitpmm.vercel.app"}}]
+        [{\"relation\":[\"delegate_permission/common.handle_all_urls\"],\"target\":{\"namespace\":\"web\",\"site\":\"https://orbitpmm.vercel.app\"}}]
     ]]></string>
 </resources>
