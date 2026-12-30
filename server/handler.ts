@@ -1,4 +1,4 @@
-import { database, serve } from '../server/social.js'
+import { database, serve } from './social.ts'
 let ready: ReturnType<typeof database> | undefined
 export default serve(
   () =>
