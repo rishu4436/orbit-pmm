@@ -10,7 +10,9 @@ Orbit is a Stellar Testnet prediction market. Choose Yes or No, see the minimum 
 
 ## V5 social features
 
-This source includes the v5 social app. The public demo above is v4. V5 adds a trader feed, wallet-signed predictions, public profiles, follows, discussions, shareable prediction cards, topic communities and a weekly forecasting challenge. A trade attachment links to Stellar proof. Opinion posts have their own timestamps. The social app uses the existing contracts.
+[Open the v5 feed](https://orbitpmm.vercel.app/#feed) · [Download the signed Android APK](https://orbitpmm.vercel.app/Orbit-PMM-v5.apk) · [Android install and build instructions](android/README.md)
+
+V5 adds a trader feed, wallet-signed predictions, public profiles, follows, discussions, shareable prediction cards, topic communities and a weekly forecasting challenge. A trade attachment links to Stellar proof. Opinion posts have their own timestamps. The social app uses the existing contracts.
 
 Run `npm ci` and `npm run dev` to [open the local feed](http://localhost:3000/#feed). Vite starts the social API with a local database. The [social guide](docs/social.md) covers scoring, public data, testing and hosting with PostgreSQL.
 

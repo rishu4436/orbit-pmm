@@ -1,0 +1,5 @@
+-keep public class app.vercel.orbitpmm.OrbitActivity { public <init>(); public *; protected *; }
+-keep class android.support.customtabs.** { *; }
+-dontwarn kotlin.**
+-dontwarn kotlinx.**
+-dontwarn org.jetbrains.annotations.**

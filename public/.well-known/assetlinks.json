@@ -1,0 +1,8 @@
+[{
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "app.vercel.orbitpmm",
+    "sha256_cert_fingerprints": ["40:40:A7:3F:C3:BB:C7:0F:0F:A1:2E:A2:22:FC:65:B9:4D:E6:AA:08:F5:3D:12:74:07:8E:3A:44:F8:D3:F7:CA"]
+  }
+}]

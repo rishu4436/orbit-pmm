@@ -1,10 +1,14 @@
 import type { SocialEvent } from '../src/social.ts'
 export type Query = (sql: string, params?: string[]) => Promise<Record<string, unknown>[]>
-export async function socialStore(query: Query) {
-  await query(`CREATE TABLE IF NOT EXISTS orbit_social_v5 (
+export async function socialStore(query: Query, initialize = true) {
+  if (initialize) {
+    await query(`CREATE TABLE IF NOT EXISTS orbit_social_v5 (
  seq bigserial PRIMARY KEY,id text UNIQUE NOT NULL,author text NOT NULL,
  created bigint NOT NULL,action jsonb NOT NULL,handle text UNIQUE)`)
-  await query('CREATE INDEX IF NOT EXISTS orbit_social_author_time ON orbit_social_v5(author, created)')
+    await query(
+      'CREATE INDEX IF NOT EXISTS orbit_social_author_time ON orbit_social_v5(author, created)',
+    )
+  }
   return {
     async list(after = 0) {
       const rows = await query(

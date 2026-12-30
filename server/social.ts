@@ -245,5 +245,5 @@ export async function database() {
     connect_timeout: 8,
     ssl: 'require',
   })
-  return socialStore(async (q, p) => [...(await sql.unsafe(q, p))])
+  return socialStore(async (q, p) => [...(await sql.unsafe(q, p))], false)
 }

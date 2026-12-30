@@ -383,6 +383,9 @@ function App() {
             <button className="plain" onClick={() => open('guide')}>
               How it works
             </button>
+            <a className="plain" href="/Orbit-PMM-v5.apk" download>
+              Android APK
+            </a>
             <a className="plain" href="#activity">
               Activity
             </a>

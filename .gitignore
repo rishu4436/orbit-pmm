@@ -11,3 +11,7 @@ target/
 *.tsbuildinfo
 
 release/
+*.jks
+*.p12
+*.keystore
+.vercel/
